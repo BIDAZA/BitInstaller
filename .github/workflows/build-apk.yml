@@ -3,13 +3,15 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
+    branches:
+      - '**'
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build-apk:
@@ -18,7 +20,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Android Gradle
         uses: ./.github/actions/setup-android-gradle
@@ -66,7 +68,7 @@ jobs:
           fi
 
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: BitInstaller-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
@@ -105,16 +107,90 @@ jobs:
 
       - name: Upload release APK
         if: always() && steps.build-release.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: BitInstaller-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
       - name: Upload compiler metrics
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: compiler-metrics
           path: build/reports/kotlin-build/
           if-no-files-found: ignore
+
+  publish-release:
+    needs: build-apk
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Download release APK
+        uses: actions/download-artifact@v8
+        with:
+          name: BitInstaller-release-apk
+          path: dist
+
+      - name: Publish pinned latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: latest
+          APK_ASSET_NAME: BitInstaller.apk
+        run: |
+          set -euo pipefail
+
+          SRC_APK="dist/app-release.apk"
+          if [ ! -f "$SRC_APK" ]; then
+            printf 'Expected release APK at %s\n' "$SRC_APK" >&2
+            exit 1
+          fi
+
+          VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          VERSION_CODE="$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts | head -n 1)"
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          COMMIT_SUBJECT="$(git log -1 --pretty=%s)"
+          BUILD_TIME_UTC="$(date -u +'%Y-%m-%d %H:%M UTC')"
+
+          APK_OUT="dist/$APK_ASSET_NAME"
+          cp "$SRC_APK" "$APK_OUT"
+          SHA256="$(sha256sum "$APK_OUT" | awk '{print $1}')"
+
+          RELEASE_TITLE="Latest Build (v${VERSION_NAME})"
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          printf '%s\n' \
+            'Automated Android release build from `main`.' \
+            '' \
+            "- **App version:** \`${VERSION_NAME}\` (versionCode \`${VERSION_CODE}\`)" \
+            "- **Commit:** [\`${SHORT_SHA}\`](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}) - ${COMMIT_SUBJECT}" \
+            "- **Built:** ${BUILD_TIME_UTC}" \
+            "- **SHA-256 (\`${APK_ASSET_NAME}\`):** \`${SHA256}\`" \
+            '' \
+            'Requires Android 12 (API 31) or later.' > "$NOTES_FILE"
+
+          git tag -f "$RELEASE_TAG" "$GITHUB_SHA"
+          git push --force origin "refs/tags/${RELEASE_TAG}"
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK_OUT" --clobber
+            gh release edit "$RELEASE_TAG" \
+              --title "$RELEASE_TITLE" \
+              --notes-file "$NOTES_FILE" \
+              --prerelease=false \
+              --draft=false \
+              --latest
+          else
+            gh release create "$RELEASE_TAG" "$APK_OUT" \
+              --verify-tag \
+              --title "$RELEASE_TITLE" \
+              --notes-file "$NOTES_FILE" \
+              --latest
+          fi

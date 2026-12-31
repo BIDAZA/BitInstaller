@@ -4,15 +4,23 @@
 
 **Review and edit local saves from supported BitLife-family games on Android.**
 
+[![Download latest APK](https://img.shields.io/badge/Download-Latest%20APK-635BBA?style=flat-square)](https://github.com/BIDAZA/BitInstaller/releases/latest/download/BitInstaller.apk)
 ![Android 12 or later](https://img.shields.io/badge/Android-12%2B-635BBA?style=flat-square)
 ![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-635BBA?style=flat-square)
 [![MIT License](https://img.shields.io/badge/license-MIT-635BBA?style=flat-square)](LICENSE)
 
-[Features](#features) · [Use the save editor](#use-the-save-editor) · [Troubleshooting](#troubleshooting) · [Develop](#develop)
+[Download](#download) · [Features](#features) · [Use the save editor](#use-the-save-editor) · [Troubleshooting](#troubleshooting) · [Develop](#develop)
 
 </div>
 
 > **Development build.** Keep a separate copy of any save you plan to edit. BitInstaller is an independent project and is unaffiliated with the game publishers.
+
+## Download
+
+- [**Download latest APK**](https://github.com/BIDAZA/BitInstaller/releases/latest/download/BitInstaller.apk) (direct install for Android 12 or later)
+- [**View pinned latest release**](https://github.com/BIDAZA/BitInstaller/releases/latest) (build commit, notes, and SHA-256 checksum)
+
+The pinned release is rebuilt automatically on every push to `main`.
 
 ## Features
 
