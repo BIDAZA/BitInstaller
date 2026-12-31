@@ -62,7 +62,7 @@ internal fun SaveAttributeMeterRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(Color.White.copy(alpha = 0.06f), shape = MeterRowShape)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), shape = MeterRowShape)
                 .padding(14.dp),
     ) {
         Row(
@@ -75,21 +75,21 @@ internal fun SaveAttributeMeterRow(
                 Text(
                     text = attribute.label.uppercase(Locale.US),
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.4f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = if (attribute.field != null) "Slide to adjust" else "Read only",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.4f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Text(
                 text = String.format(Locale.US, "%.0f%%", sliderValue),
                 style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
                 color = valueColor,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.SemiBold,
             )
         }
 
@@ -111,7 +111,7 @@ private fun AttributeMeterBadge(label: String) {
             Modifier
                 .size(34.dp)
                 .background(
-                    color = Color.White.copy(alpha = ATTRIBUTE_BADGE_ALPHA),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = ATTRIBUTE_BADGE_ALPHA),
                     shape = CircleShape,
                 ),
     ) {
@@ -123,8 +123,8 @@ private fun AttributeMeterBadge(label: String) {
                     ?.toString()
                     .orEmpty(),
             style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
-            color = Color.White,
-            fontWeight = FontWeight.Black,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }
@@ -152,7 +152,7 @@ private fun MeterSlider(
             SliderDefaults.colors(
                 thumbColor = valueColor,
                 activeTrackColor = valueColor,
-                inactiveTrackColor = Color.White.copy(alpha = ATTRIBUTE_TRACK_ALPHA),
+                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = ATTRIBUTE_TRACK_ALPHA),
             ),
         modifier = Modifier.fillMaxWidth().height(METER_SLIDER_THUMB_SIZE.dp),
     )
@@ -169,7 +169,7 @@ private fun MeterBar(
                 .fillMaxWidth()
                 .height(METER_BAR_HEIGHT.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = ATTRIBUTE_TRACK_ALPHA)),
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = ATTRIBUTE_TRACK_ALPHA)),
     ) {
         Box(
             modifier =

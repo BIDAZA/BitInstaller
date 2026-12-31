@@ -38,12 +38,9 @@ internal fun SaveEditorSection(
         )
     SaveEditorModals(modalState, modalActions)
     SaveEditorFullscreenFrame(
-        config =
-            SaveEditorFrameConfig(
-                selectedTarget,
-                selectedSave,
-                selectedTarget?.saveSuccessPopup(dismissedSuccessTokens),
-            ),
+        selectedTarget = selectedTarget,
+        selectedSave = selectedSave,
+        successPopup = selectedTarget?.saveSuccessPopup(dismissedSuccessTokens),
         onDismissPopup = { popup -> dismissedSuccessTokens = dismissedSuccessTokens + (popup.path to popup.token) },
     ) {
         SaveEditorNavigator(state, selectedSave, actions, navigatorCallbacks, Modifier.weight(1f))

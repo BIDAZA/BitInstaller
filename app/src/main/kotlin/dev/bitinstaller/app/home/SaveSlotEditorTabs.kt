@@ -22,7 +22,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -70,7 +69,7 @@ internal fun AccordionSectionHeader(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(Color.White.copy(alpha = bgAlpha), shape = AccordionSectionShape)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = bgAlpha), shape = AccordionSectionShape)
                 .heightIn(min = 48.dp)
                 .semantics {
                     heading()
@@ -112,7 +111,7 @@ internal fun AccordionSectionHeader(
 @Composable
 internal fun PrimarySectionDivider() {
     androidx.compose.material3.HorizontalDivider(
-        color = Color.White.copy(alpha = PRIMARY_DIVIDER_ALPHA),
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = PRIMARY_DIVIDER_ALPHA),
         thickness = 0.5.dp,
         modifier = Modifier.padding(vertical = 4.dp),
     )
@@ -153,12 +152,12 @@ internal fun NotionAvatar(
         modifier =
             modifier
                 .size(AVATAR_SIZE.dp)
-                .background(Color.White.copy(alpha = AVATAR_ALPHA), shape = AvatarShape),
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = AVATAR_ALPHA), shape = AvatarShape),
     ) {
         Text(
             text = initials.take(2).uppercase(),
             style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
-            color = Color.White.copy(alpha = AVATAR_TEXT_ALPHA),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = AVATAR_TEXT_ALPHA),
             fontWeight = FontWeight.Bold,
         )
     }

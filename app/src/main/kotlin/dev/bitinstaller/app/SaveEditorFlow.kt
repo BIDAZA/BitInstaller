@@ -147,12 +147,14 @@ private suspend fun BitInstallerAppState.scanSaveFiles(
             }
             results
         }
-    }.onSuccess {
+    }.onSuccess { results ->
+        val saves = results.sortedBy { it.slotName }
         Snapshot.withMutableSnapshot {
+            saveScanResults = saveScanResults + (target.packageName to saves)
             saveScanTargetId = null
             saveScanProgress = null
         }
-        saveCache.write(target.packageName, saveScanResults[target.packageName].orEmpty())
+        saveCache.write(target.packageName, saves)
     }.onFailure { error ->
         Snapshot.withMutableSnapshot {
             saveScanErrors = saveScanErrors + (target.packageName to (error.message ?: "Could not scan saves"))

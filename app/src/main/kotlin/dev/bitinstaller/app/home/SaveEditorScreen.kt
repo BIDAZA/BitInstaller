@@ -2,52 +2,44 @@ package dev.bitinstaller.app.home
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
+import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import dev.bitinstaller.app.save.BitLifeSaveSummary
-import dev.bitinstaller.app.save.SaveEditableField
 
-private val SaveEditorButtonShape = SaveEditorControlShape
-private const val SAVE_TARGET_SECONDARY_ALPHA = 0.45f
-private const val SAVE_TARGET_DISABLED_ALPHA = 0.08f
-private const val SAVE_TARGET_DISABLED_TEXT_ALPHA = 0.5f
+private val SaveGameIconShape = RoundedCornerShape(12.dp)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -57,26 +49,71 @@ internal fun SaveEditorTargetList(
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-        contentPadding = PaddingValues(horizontal = SaveEditorHorizontalPadding, vertical = 18.dp),
+        contentPadding = PaddingValues(vertical = 8.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
         if (targets.isEmpty()) {
-            item(contentType = "empty") { EmptySaveTargetsCard() }
-        } else {
-            items(targets, key = { target ->
-                target.packageName
-            }, contentType = { "target" }) { target ->
-                SaveTargetCard(
-                    target = target,
-                    showSaves = false,
-                    actions = SaveTargetCardActions(onTargetClick = onTargetClick),
-                    modifier = Modifier.animateItem(placementSpec = BitInstallerAnimations.listPlacementSpec()),
+            item(contentType = "empty") {
+                Text(
+                    text = "No supported games found on this device.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = SaveEditorHorizontalPadding, vertical = 16.dp),
                 )
+            }
+        }
+        items(targets, key = { it.packageName }, contentType = { "target" }) { target ->
+            SaveTargetRow(
+                target = target,
+                onClick = { onTargetClick(target) },
+                modifier = Modifier.animateItem(placementSpec = BitInstallerAnimations.listPlacementSpec()),
+            )
+            if (target.packageName != targets.last().packageName) {
+                HorizontalDivider(modifier = Modifier.padding(horizontal = SaveEditorHorizontalPadding))
             }
         }
     }
 }
+
+@Composable
+private fun SaveTargetRow(
+    target: SaveTargetUiState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ListItem(
+        headlineContent = {
+            Text(text = target.name, style = MaterialTheme.typography.titleMedium)
+        },
+        supportingContent = {
+            val details =
+                listOfNotNull(target.statusLabel, target.versionLabel.takeIf { it.isNotBlank() }?.let { "v$it" })
+                    .joinToString(" · ")
+            Text(text = details, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+        leadingContent = { SaveAppGlyph(icon = target.icon, size = 44.dp) },
+        trailingContent =
+            if (target.actionEnabled) {
+                { Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null) }
+            } else {
+                null
+            },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier =
+            modifier
+                .clickable(
+                    enabled = target.actionEnabled,
+                    role = Role.Button,
+                    onClickLabel = "Open saves for ${target.name}",
+                    onClick = onClick,
+                ).padding(horizontal = 8.dp),
+    )
+}
+
+internal data class SaveTargetCardActions(
+    val onTargetClick: (SaveTargetUiState) -> Unit,
+    val onSaveOpen: (BitLifeSaveSummary) -> Unit,
+)
 
 @Composable
 internal fun SaveTargetDetail(
@@ -90,177 +127,58 @@ internal fun SaveTargetDetail(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.fillMaxSize().padding(horizontal = SaveEditorHorizontalPadding, vertical = 12.dp),
     ) {
-        when {
-            target.isLoading -> {
-                SaveLoadingStateView(
-                    message = "Loading save slots…",
-                    progress = target.scanProgress,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            target.saves == null -> {
-                SaveScanPrompt()
-            }
-
-            else -> {
-                SaveFileList(
-                    target = target,
-                    saves = target.saves,
-                    onSaveOpen = actions.onSaveOpen,
-                    modifier = Modifier.weight(1f),
-                    transitionState = transitionState,
-                )
-            }
+        if (target.isLoading) {
+            SaveScanProgressView(progress = target.scanProgress)
         }
-        TextButton(
-            onClick = onBackClick,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-        ) {
-            Text(text = "Back to games")
-        }
-    }
-}
-
-internal data class SaveTargetCardActions(
-    val onTargetClick: (SaveTargetUiState) -> Unit,
-    val onSaveOpen: (BitLifeSaveSummary) -> Unit = {},
-)
-
-@Composable
-private fun EmptySaveTargetsCard() {
-    SaveEditorPanel(shape = SaveEditorCardShape, containerAlpha = 0.035f, modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = "No installed BitLife apps found on this device.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 22.dp, vertical = 20.dp),
-        )
-    }
-}
-
-@Composable
-private fun SaveTargetCard(
-    target: SaveTargetUiState,
-    showSaves: Boolean,
-    actions: SaveTargetCardActions,
-    modifier: Modifier = Modifier,
-    isFocused: Boolean = false,
-) {
-    SaveEditorPanel(
-        shape = if (isFocused) SaveEditorPanelShape else SaveEditorCardShape,
-        containerAlpha = if (isFocused) 0.055f else 0.04f,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            modifier = Modifier.padding(horizontal = 22.dp, vertical = 20.dp),
-        ) {
-            SaveTargetCardHeader(target = target, onTargetClick = actions.onTargetClick)
-
-            if (showSaves) {
-                if (target.saves == null) {
-                    SaveScanPrompt()
-                } else {
-                    SaveFileList(
-                        target = target,
-                        saves = target.saves,
-                        onSaveOpen = actions.onSaveOpen,
+        target.scanError?.let { SaveSlotStatus(text = it, isError = true) }
+        val saves = target.saves
+        if (saves != null) {
+            SaveFileList(
+                target = target,
+                saves = saves,
+                onSaveOpen = actions.onSaveOpen,
+                modifier = Modifier.weight(1f),
+                transitionState = transitionState,
+            )
+        } else {
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                if (!target.isLoading && target.scanError == null) {
+                    Text(
+                        text = target.statusLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SaveTargetCardHeader(
-    target: SaveTargetUiState,
-    onTargetClick: (SaveTargetUiState) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-            verticalAlignment = Alignment.Top,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            SaveAppGlyph(icon = target.icon, name = target.name)
-            SaveTargetTextBlock(target = target)
-        }
-        SaveTargetActionButton(
+        SaveTargetActions(
             target = target,
-            onTargetClick = onTargetClick,
-            modifier = Modifier.fillMaxWidth(),
+            onScan = { actions.onTargetClick(target) },
+            onBack = onBackClick,
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SaveTargetActionButton(
+private fun SaveTargetActions(
     target: SaveTargetUiState,
-    onTargetClick: (SaveTargetUiState) -> Unit,
-    modifier: Modifier = Modifier,
+    onScan: () -> Unit,
+    onBack: () -> Unit,
 ) {
-    Button(
-        enabled = target.actionEnabled,
-        onClick = { onTargetClick(target) },
-        colors =
-            ButtonDefaults.buttonColors(
-                containerColor = Color.White,
-                contentColor = Color.Black,
-                disabledContainerColor = Color.White.copy(alpha = SAVE_TARGET_DISABLED_ALPHA),
-                disabledContentColor = Color.White.copy(alpha = SAVE_TARGET_DISABLED_TEXT_ALPHA),
-            ),
-        shape = SaveEditorButtonShape,
-        modifier = modifier.heightIn(min = 48.dp),
-    ) {
-        if (target.isLoading) {
-            LoadingIndicator(
-                modifier = Modifier.size(18.dp),
-                color = Color.Black,
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-        Text(text = target.actionLabel, fontWeight = FontWeight.Black)
-    }
-}
-
-@Composable
-private fun SaveTargetTextBlock(target: SaveTargetUiState) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    Row(
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(
-            text = target.name,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Black,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (target.versionLabel.isNotEmpty()) {
+        TextButton(onClick = onBack) { Text("Games") }
+        OutlinedButton(enabled = target.actionEnabled, onClick = onScan) {
             Text(
-                text = "v${target.versionLabel}",
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = SAVE_TARGET_SECONDARY_ALPHA),
-            )
-        }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                color = MaterialTheme.colorScheme.primary,
-                shape = CircleShape,
-                modifier = Modifier.size(5.dp),
-            ) {}
-            Text(
-                text = target.statusLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = SAVE_TARGET_SECONDARY_ALPHA),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                when {
+                    target.isLoading -> "Scanning…"
+                    target.scanError != null -> "Try again"
+                    target.saves != null -> "Rescan"
+                    else -> "Scan saves"
+                },
             )
         }
     }
@@ -269,22 +187,15 @@ private fun SaveTargetTextBlock(target: SaveTargetUiState) {
 @Composable
 internal fun SaveAppGlyph(
     icon: TargetIcon,
-    name: String,
     modifier: Modifier = Modifier,
-    size: Dp = 56.dp,
+    size: Dp = 44.dp,
 ) {
-    if (icon.drawable != null) {
-        val painter =
-            remember(icon.drawable) {
-                BitmapPainter(icon.drawable.toBitmap().asImageBitmap())
-            }
+    val drawable = icon.drawable
+    if (drawable != null) {
         Image(
-            painter = painter,
-            contentDescription = name,
-            modifier =
-                modifier
-                    .size(size)
-                    .clip(RoundedCornerShape(12.dp)),
+            painter = rememberDrawablePainter(drawable),
+            contentDescription = null,
+            modifier = modifier.size(size).clip(SaveGameIconShape),
         )
     } else {
         Box(
@@ -292,15 +203,13 @@ internal fun SaveAppGlyph(
             modifier =
                 modifier
                     .size(size)
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(12.dp),
-                    ),
+                    .background(MaterialTheme.colorScheme.surfaceVariant, SaveGameIconShape)
+                    .clearAndSetSemantics {},
         ) {
             Text(
                 text = icon.monogram,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

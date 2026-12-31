@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+project_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd -- "$project_dir"
+
+exec ./gradlew \
+    --no-daemon \
+    --max-workers=2 \
+    -Pkotlin.compiler.execution.strategy=in-process \
+    :app:spotlessCheck \
+    :app:detekt \
+    :app:lintDebug \
+    :app:testDebugUnitTest \
+    --tests dev.bitinstaller.app.home.SaveEditorDraftsTest \
+    --tests dev.bitinstaller.app.home.SaveAdvancedFieldFilteringTest

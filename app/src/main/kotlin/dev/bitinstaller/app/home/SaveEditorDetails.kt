@@ -8,7 +8,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.bitinstaller.app.save.BitLifeSaveSummary
 import dev.bitinstaller.app.save.SaveAttributeSummary
@@ -18,7 +17,6 @@ import java.util.Locale
 private const val BYTES_PER_KIB = 1024f
 private const val BYTES_PER_MIB = BYTES_PER_KIB * BYTES_PER_KIB
 private const val MAX_ATTRIBUTE_PREVIEW_COUNT = 8
-private const val SAVE_DETAIL_LABEL_ALPHA = 0.4f
 
 @Composable
 internal fun SaveFileMetaLine(save: BitLifeSaveSummary) {
@@ -77,7 +75,7 @@ internal fun SaveAttributeRows(
             Text(
                 text = "+${attributes.size - MAX_ATTRIBUTE_PREVIEW_COUNT} more attributes in Advanced Editor",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = SAVE_DETAIL_LABEL_ALPHA),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

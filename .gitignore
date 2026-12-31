@@ -1,7 +1,9 @@
 *.iml
 .DS_Store
 .gradle/
+.kotlin/
 .idea/
+.serena/
 build/
 captures/
 local.properties

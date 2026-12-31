@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.bitinstaller.app.save.BitLifeSaveSummary
@@ -400,7 +399,10 @@ private fun NotionBulkActions(
                 modifier =
                     Modifier
                         .weight(1f)
-                        .background(color = Color.White.copy(alpha = BULK_ACTION_ALPHA), shape = BulkActionShape),
+                        .background(
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = BULK_ACTION_ALPHA),
+                            shape = BulkActionShape,
+                        ),
             ) {
                 Text(
                     text = label,

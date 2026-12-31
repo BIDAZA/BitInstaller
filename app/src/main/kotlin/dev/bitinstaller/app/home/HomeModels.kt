@@ -134,7 +134,6 @@ data class SaveTargetUiState(
     val versionLabel: String,
     val isLoading: Boolean,
     val statusLabel: String,
-    val actionLabel: String,
     val actionEnabled: Boolean,
     val saves: List<BitLifeSaveSummary>? = null,
     val editingSavePath: String? = null,
@@ -143,6 +142,7 @@ data class SaveTargetUiState(
     val editMessageTokens: Map<String, Int> = emptyMap(),
     val fieldLoadErrors: Map<String, String> = emptyMap(),
     val scanProgress: SaveScanProgressUi? = null,
+    val scanError: String? = null,
 )
 
 @Immutable
@@ -205,7 +205,6 @@ fun previewHomeUiState(): HomeUiState =
                             versionLabel = "3.27.7",
                             isLoading = false,
                             statusLabel = "Tap to scan save slots",
-                            actionLabel = "Scan",
                             actionEnabled = true,
                             saves = null,
                         ),

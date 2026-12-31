@@ -4,20 +4,16 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -33,11 +29,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -49,8 +43,6 @@ import java.util.Locale
 private val SaveCardShape = RoundedCornerShape(18.dp)
 private val SaveMetricShape = RoundedCornerShape(12.dp)
 private val SaveActionShape = RoundedCornerShape(12.dp)
-private const val SAVE_CARD_CONTAINER_ARGB = 0x0EFFFFFF
-private const val SAVE_CARD_BADGE_ALPHA = 0.08f
 private const val SAVE_CARD_ENTRANCE_SLIDE_DIVISOR = 10
 private const val SAVE_CARD_ENTRANCE_STAGGER_MS = 12L
 private const val COLLAPSED_ATTRIBUTE_COUNT = 3
@@ -98,6 +90,7 @@ internal fun SaveFileList(
                 SaveSlotSummaryCardState(
                     save = save,
                     isWorking = target.editingSavePath == save.path,
+                    isRefreshing = target.isLoading,
                     error = target.editErrors[save.path] ?: save.errorMessage,
                 )
             if (entrancePlayed) {
@@ -152,7 +145,7 @@ private fun SaveSlotSummaryCard(
 ) {
     Card(
         shape = SaveCardShape,
-        colors = CardDefaults.cardColors(containerColor = Color(SAVE_CARD_CONTAINER_ARGB)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier =
             modifier
                 .fillMaxWidth()
@@ -172,14 +165,19 @@ private fun SaveSlotSummaryCard(
                 SaveSlotMetrics(save = state.save)
             }
             Button(
-                enabled = !state.isWorking,
+                enabled = !state.isWorking && !state.isRefreshing,
                 onClick = onOpen,
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                 shape = SaveActionShape,
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
-                Text(text = if (state.isWorking) "Saving…" else "Open editor")
+                Text(
+                    when {
+                        state.isWorking -> "Saving…"
+                        state.isRefreshing -> "Refreshing…"
+                        else -> "Open editor"
+                    },
+                )
             }
         }
     }
@@ -188,6 +186,7 @@ private fun SaveSlotSummaryCard(
 private data class SaveSlotSummaryCardState(
     val save: BitLifeSaveSummary,
     val isWorking: Boolean,
+    val isRefreshing: Boolean,
     val error: String?,
 )
 
@@ -198,7 +197,6 @@ private fun SaveSlotSummaryHeader(save: BitLifeSaveSummary) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        SaveSlotBubble(slotName = save.slotName)
         Column(
             verticalArrangement = Arrangement.spacedBy(3.dp),
             modifier = Modifier.weight(1f),
@@ -206,8 +204,8 @@ private fun SaveSlotSummaryHeader(save: BitLifeSaveSummary) {
             Text(
                 text = save.heroName,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
-                color = Color.White,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -215,6 +213,7 @@ private fun SaveSlotSummaryHeader(save: BitLifeSaveSummary) {
                 text =
                     remember(save) {
                         listOfNotNull(
+                            save.slotName,
                             save.age?.let { "Age $it" },
                             save.gender,
                             formatBytes(save.sizeBytes),
@@ -225,34 +224,6 @@ private fun SaveSlotSummaryHeader(save: BitLifeSaveSummary) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-}
-
-@Composable
-internal fun SaveSlotBubble(
-    slotName: String,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            modifier
-                .size(36.dp),
-    ) {
-        Surface(
-            color = Color.White.copy(alpha = SAVE_CARD_BADGE_ALPHA),
-            shape = CircleShape,
-            modifier = Modifier.size(36.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = slotName.uppercase(Locale.US),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
-                    fontWeight = FontWeight.Bold,
-                )
-            }
         }
     }
 }

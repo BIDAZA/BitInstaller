@@ -140,7 +140,6 @@ internal class BitInstallerAppPresenter(
     ): SaveTargetUiState {
         val targetId = target.packageName
         val isLoading = appState.saveScanTargetId == targetId
-        val isSelected = appState.selectedSaveTargetId == targetId
         val saves = appState.saveScanResults[targetId]
         val error = appState.saveScanErrors[targetId]
 
@@ -151,7 +150,6 @@ internal class BitInstallerAppPresenter(
             versionLabel = info.versionName,
             isLoading = isLoading,
             statusLabel = saveStatusLabelFor(isReady, isLoading, error, saves),
-            actionLabel = saveActionLabelFor(isLoading, saves, isSelected),
             actionEnabled = isReady && !isLoading,
             saves = saves,
             editingSavePath = appState.saveEditTargetPath,
@@ -159,8 +157,9 @@ internal class BitInstallerAppPresenter(
             editMessages = appState.saveEditMessages,
             editMessageTokens = appState.saveEditMessageTokens,
             fieldLoadErrors = appState.saveFieldLoadErrors,
+            scanError = error,
             scanProgress =
-                appState.saveScanProgress?.let { progress ->
+                appState.saveScanProgress?.takeIf { it.targetId == targetId }?.let { progress ->
                     SaveScanProgressUi(
                         completed = progress.completed,
                         total = progress.total,
@@ -276,7 +275,7 @@ private fun saveStatusLabelFor(
         }
 
         isLoading -> {
-            "Scanning current savedLife.data slots"
+            "Scanning save slots"
         }
 
         error != null -> {
@@ -284,11 +283,11 @@ private fun saveStatusLabelFor(
         }
 
         saves == null -> {
-            "Open to scan save slots"
+            "Scan save slots"
         }
 
         saves.isEmpty() -> {
-            "No savedLife.data files found"
+            "No save slots found"
         }
 
         else -> {
@@ -299,18 +298,6 @@ private fun saveStatusLabelFor(
                 "${saves.size - failed} ${"save".pluralize(saves.size - failed)} processed, $failed unreadable"
             }
         }
-    }
-
-private fun saveActionLabelFor(
-    isLoading: Boolean,
-    saves: List<BitLifeSaveSummary>?,
-    isSelected: Boolean,
-): String =
-    when {
-        isLoading -> "Scanning"
-        !isSelected -> "Open"
-        saves == null -> "Scan"
-        else -> "Rescan"
     }
 
 private fun String.pluralize(count: Int): String = if (count == 1) this else "${this}s"

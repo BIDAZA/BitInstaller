@@ -1,62 +1,44 @@
 package dev.bitinstaller.app.home
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun SaveScanPrompt() {
-    SaveEditorPanel(shape = SaveEditorControlShape, containerAlpha = 0.045f, modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = "Scan to load each current life slot. Historical age backups are ignored.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(14.dp),
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun SaveLoadingStateView(
-    message: String,
+internal fun SaveScanProgressView(
+    progress: SaveScanProgressUi?,
     modifier: Modifier = Modifier,
-    progress: SaveScanProgressUi? = null,
 ) {
-    Column(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        LoadingIndicator(
-            modifier = Modifier.size(54.dp),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(modifier = Modifier.height(24.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier.fillMaxWidth()) {
+        val scan = progress?.takeIf { it.total > 0 }
         Text(
             text =
-                if (progress != null) {
-                    "Scanning slot ${progress.currentSlotName}... (${progress.completed}/${progress.total})"
+                if (scan != null) {
+                    "Scanning ${scan.currentSlotName} · ${scan.completed} of ${scan.total}"
                 } else {
-                    message
+                    "Scanning saves…"
                 },
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.Medium,
         )
+        if (scan != null) {
+            val fraction by animateFloatAsState(
+                targetValue = (scan.completed.toFloat() / scan.total).coerceIn(0f, 1f),
+                animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+                label = "Save slot scan",
+            )
+            LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+        } else {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
     }
 }

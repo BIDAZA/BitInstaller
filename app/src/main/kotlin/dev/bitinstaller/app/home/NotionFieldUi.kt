@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -62,7 +61,7 @@ internal fun NotionExpandableCard(
             modifier
                 .fillMaxWidth()
                 .background(
-                    Color.White.copy(alpha = cardAlpha),
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = cardAlpha),
                     shape = ExpandableCardShape,
                 ).padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
@@ -81,7 +80,7 @@ internal fun NotionExpandableCard(
                 Text(
                     text = content.title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

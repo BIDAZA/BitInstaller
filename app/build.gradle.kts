@@ -195,6 +195,7 @@ dependencies {
     testRuntimeOnly(libs.androidx.test.core)
     testRuntimeOnly(libs.coroutines.test)
     implementation(libs.fuzzykot)
+    implementation(libs.accompanist.drawablepainter)
 
     constraints {
         implementation(libs.androidx.core.ktx) {
