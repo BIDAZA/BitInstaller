@@ -83,7 +83,8 @@ internal fun buildHomeRouteCallbacks(
     with(deps) {
         HomeRouteCallbacks(
             onDestinationSelected = { destination -> appState.selectedDestination = destination },
-            onDashboardActionClick = { handleDashboardAction(context = context, appState = appState) },
+            onDashboardActionClick = { handleDashboardPrimaryAction(context = context, deps = deps) },
+            onDashboardSecondaryActionClick = { handleDashboardSecondaryAction(context = context, deps = deps) },
             onPatchClick = { target ->
                 coroutineScope.launchPatchSession(target, repository, manifestStore, operationLock, appState)
             },
@@ -133,28 +134,6 @@ internal fun buildHomeRouteCallbacks(
             },
         )
     }
-
-private fun handleDashboardAction(
-    context: Context,
-    appState: BitInstallerAppState,
-) {
-    when (appState.snapshot.status) {
-        ShizukuAccessStatus.UNAVAILABLE,
-        ShizukuAccessStatus.READY,
-        -> {
-            openShizukuApp(
-                context = context,
-                onError = { error -> appState.showBusyNotice(error ?: "Could not open Shizuku") },
-            )
-        }
-
-        ShizukuAccessStatus.PERMISSION_REQUIRED -> {
-            requestShizukuPermission(
-                onError = { error -> appState.showBusyNotice(error ?: "Could not request Shizuku permission") },
-            )
-        }
-    }
-}
 
 /**
  * Launch a patch session for [target], guarded against concurrent operations.

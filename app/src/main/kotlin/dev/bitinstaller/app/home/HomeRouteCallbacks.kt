@@ -8,6 +8,7 @@ import dev.bitinstaller.app.save.SaveFieldEdit
 internal data class HomeRouteCallbacks(
     val onDestinationSelected: (BitInstallerDestination) -> Unit = {},
     val onDashboardActionClick: () -> Unit = {},
+    val onDashboardSecondaryActionClick: () -> Unit = {},
     val onPatchClick: (PatchTargetUiState) -> Unit = {},
     val onSaveTargetClick: (SaveTargetUiState) -> Unit = {},
     val onSaveFieldEdits: (SaveTargetUiState, BitLifeSaveSummary, List<SaveFieldEdit>) -> Unit = { _, _, _ -> },

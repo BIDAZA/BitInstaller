@@ -45,7 +45,7 @@ The README artwork is illustrative.
 3. Browse sections or use **Search fields**. The results include field labels and their location in the save.
 4. Check the edited values, then tap **Save changes**. Wait for the save confirmation before leaving the editor.
 
-The app requires Android 12 or later. It can browse games and save slots only when the device grants the app access to those saves.
+The app requires Android 12 or later. It works with direct root access (Magisk, KernelSU, APatch) or Shizuku to read and write game save data.
 
 ## Troubleshooting
 

@@ -95,12 +95,20 @@ internal class BitInstallerAppPresenter(
 
             HomeUiState(
                 title = "BitInstaller",
-                summary = "MonetizationVars editor",
+                summary = "Patch & save studio",
                 backendStatus =
                     when (snapshot.status) {
-                        ShizukuAccessStatus.UNAVAILABLE -> BackendStatus.ShizukuUnavailable
-                        ShizukuAccessStatus.PERMISSION_REQUIRED -> BackendStatus.PermissionRequired
-                        ShizukuAccessStatus.READY -> BackendStatus.Ready
+                        ShizukuAccessStatus.UNAVAILABLE -> {
+                            BackendStatus.Unavailable(rootAvailable = snapshot.rootBinaryAvailable)
+                        }
+
+                        ShizukuAccessStatus.PERMISSION_REQUIRED -> {
+                            BackendStatus.PermissionRequired(backend = snapshot.backend)
+                        }
+
+                        ShizukuAccessStatus.READY -> {
+                            BackendStatus.Ready(backend = snapshot.backend)
+                        }
                     },
                 patchTargets =
                     PATCH_TARGETS
@@ -146,7 +154,7 @@ internal class BitInstallerAppPresenter(
         return SaveTargetUiState(
             name = info.appName,
             packageName = targetId,
-            icon = TargetIcon(monogram = target.monogram, drawable = info.icon),
+            icon = TargetIcon(monogram = target.monogram, drawable = info.icon, logoResId = target.iconResId),
             versionLabel = info.versionName,
             isLoading = isLoading,
             statusLabel = saveStatusLabelFor(isReady, isLoading, error, saves),
@@ -183,7 +191,7 @@ internal class BitInstallerAppPresenter(
         return PatchTargetUiState(
             name = info?.appName ?: target.displayName,
             packageName = targetId,
-            icon = TargetIcon(monogram = target.monogram, drawable = info?.icon),
+            icon = TargetIcon(monogram = target.monogram, drawable = info?.icon, logoResId = target.iconResId),
             versionLabel = info?.versionName.orEmpty(),
             isInstalled = installed,
             patchState =
@@ -243,7 +251,7 @@ private fun statusLabelFor(
         !isInstalled -> "Install it to patch later"
         isLoading -> "Opening editor"
         loadError != null -> loadError
-        !isReady -> "Connect Shizuku first"
+        !isReady -> "Connect Root or Shizuku first"
         presence?.state == PatchPresenceState.PATCHED -> "Saved patch found"
         presence?.state == PatchPresenceState.NOT_PATCHED -> "No saved patch yet"
         else -> "Tap Patch to begin"
@@ -271,7 +279,7 @@ private fun saveStatusLabelFor(
 ): String =
     when {
         !isReady -> {
-            "Connect Shizuku first"
+            "Connect Root or Shizuku first"
         }
 
         isLoading -> {

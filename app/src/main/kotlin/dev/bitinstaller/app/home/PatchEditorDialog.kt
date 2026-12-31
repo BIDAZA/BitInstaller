@@ -37,7 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val PATCH_EDITOR_CONTAINER_COLOR_ARGB = 0xF5050505
+private const val PATCH_EDITOR_CONTAINER_COLOR_ARGB = 0xF70A1019
 private const val PATCH_EDITOR_HEIGHT_FRACTION = 0.88f
 private const val PATCH_STATUS_ALPHA = 0.08f
 private const val PATCH_STATUS_ERROR_ALPHA = 0.14f

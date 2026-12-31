@@ -1,6 +1,7 @@
 package dev.bitinstaller.app.targets
 
 import android.os.Environment
+import dev.bitinstaller.app.R
 
 private const val MONETIZATION_VARS_FILE: String = "MonetizationVars"
 private const val LIVE_DICTIONARY_DIR: String = "LiveDictionary"
@@ -10,16 +11,17 @@ private const val MANIFEST_FILE: String = ".bitinstaller-manifest.json"
  * Identity and path-resolution for a patchable Candywriter app.
  *
  * Package names here must stay in sync with the `<queries>` block in
- * `AndroidManifest.xml` — Android requires literal package strings there,
+ * `AndroidManifest.xml` - Android requires literal package strings there,
  * so the duplication is unavoidable.
  */
 data class PatchTarget(
     val packageName: String,
     val displayName: String,
     val monogram: String,
+    val iconResId: Int,
 ) {
     /**
-     * External files directory for this package, used in Shizuku shell commands.
+     * External files directory for this package, used in privileged shell commands.
      * Resolves via [Environment.getExternalStorageDirectory] rather than
      * hardcoding `/storage/emulated/0`.
      */
@@ -38,18 +40,58 @@ data class PatchTarget(
 
 private val BITLIFE_TARGETS: List<PatchTarget> =
     listOf(
-        PatchTarget("com.candywriter.bitlife", "BitLife", "BL"),
-        PatchTarget("com.goodgamestudios.bitlife.go.life.simulation", "BitLife GO", "GO"),
-        PatchTarget("com.goodgamestudios.bitlife.de.deutsch.life.simulation", "BitLife DE", "DE"),
-        PatchTarget("com.goodgamestudios.bitlife.es.espanol.simulador.de.vida", "BitLife ES", "ES"),
-        PatchTarget("com.goodgamestudios.bitlife.br.portugues.simulacao.de.vida", "BitLife BR", "BR"),
-        PatchTarget("com.goodgamestudios.bitlife.fr.francais.simulation.de.vie", "BitLife FR", "FR"),
+        PatchTarget(
+            packageName = "com.candywriter.bitlife",
+            displayName = "BitLife",
+            monogram = "BL",
+            iconResId = R.drawable.ic_target_bitlife,
+        ),
+        PatchTarget(
+            packageName = "com.goodgamestudios.bitlife.go.life.simulation",
+            displayName = "BitLife GO",
+            monogram = "GO",
+            iconResId = R.drawable.ic_target_bitlife_go,
+        ),
+        PatchTarget(
+            packageName = "com.goodgamestudios.bitlife.de.deutsch.life.simulation",
+            displayName = "BitLife DE",
+            monogram = "DE",
+            iconResId = R.drawable.ic_target_bitlife_de,
+        ),
+        PatchTarget(
+            packageName = "com.goodgamestudios.bitlife.es.espanol.simulador.de.vida",
+            displayName = "BitLife ES",
+            monogram = "ES",
+            iconResId = R.drawable.ic_target_bitlife_es,
+        ),
+        PatchTarget(
+            packageName = "com.goodgamestudios.bitlife.br.portugues.simulacao.de.vida",
+            displayName = "BitLife BR",
+            monogram = "BR",
+            iconResId = R.drawable.ic_target_bitlife_br,
+        ),
+        PatchTarget(
+            packageName = "com.goodgamestudios.bitlife.fr.francais.simulation.de.vie",
+            displayName = "BitLife FR",
+            monogram = "FR",
+            iconResId = R.drawable.ic_target_bitlife_fr,
+        ),
     )
 
 private val PETGAME_TARGETS: List<PatchTarget> =
     listOf(
-        PatchTarget("com.candywriter.doglife", "DogLife", "DL"),
-        PatchTarget("com.candywriter.catlife", "CatLife", "CL"),
+        PatchTarget(
+            packageName = "com.candywriter.doglife",
+            displayName = "DogLife",
+            monogram = "DL",
+            iconResId = R.drawable.ic_target_doglife,
+        ),
+        PatchTarget(
+            packageName = "com.candywriter.catlife",
+            displayName = "CatLife",
+            monogram = "CL",
+            iconResId = R.drawable.ic_target_catlife,
+        ),
     )
 
 /**

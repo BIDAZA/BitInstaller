@@ -12,8 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
@@ -23,6 +25,7 @@ import dev.bitinstaller.app.debug.DebugState
 import dev.bitinstaller.app.home.HomeRoute
 import dev.bitinstaller.app.home.previewHomeUiState
 import dev.bitinstaller.app.save.SaveScanCache
+import dev.bitinstaller.app.shizuku.ShizukuAccessStatus
 import dev.bitinstaller.app.shizuku.ShizukuMonetizationRepository
 import dev.bitinstaller.app.shizuku.ShizukuSnapshot
 import dev.bitinstaller.app.ui.theme.BitInstallerTheme
@@ -33,6 +36,7 @@ import rikka.shizuku.Shizuku
 
 class MainActivity : ComponentActivity() {
     private val presenter: BitInstallerAppPresenter by viewModels()
+    private var resumeTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,15 +47,23 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background,
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    BitInstallerApp(presenter = presenter)
+                    BitInstallerApp(presenter = presenter, resumeTick = resumeTick)
                 }
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        resumeTick++
+    }
 }
 
 @Composable
-private fun BitInstallerApp(presenter: BitInstallerAppPresenter) {
+private fun BitInstallerApp(
+    presenter: BitInstallerAppPresenter,
+    resumeTick: Int,
+) {
     val context = LocalContext.current
     val saveCache = remember(context) { SaveScanCache(context) }
     val coroutineScope = rememberCoroutineScope()
@@ -61,6 +73,16 @@ private fun BitInstallerApp(presenter: BitInstallerAppPresenter) {
     LaunchedEffect(saveCache) {
         presenter.initialize()
         presenter.warmSaveScanCache(saveCache)
+    }
+
+    LaunchedEffect(presenter.appState.snapshot.status) {
+        presenter.recoverPresencesIfReady()
+    }
+
+    LaunchedEffect(resumeTick) {
+        if (resumeTick > 1 && presenter.appState.snapshot.status != ShizukuAccessStatus.READY) {
+            presenter.appState.snapshot = withContext(Dispatchers.IO) { presenter.repository.checkStatus() }
+        }
     }
 
     BindShizukuListeners(

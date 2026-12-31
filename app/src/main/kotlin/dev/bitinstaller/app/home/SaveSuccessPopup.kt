@@ -35,12 +35,12 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 private const val AUTO_DISMISS_DELAY_MS = 2400L
-private const val TOAST_BG_ALPHA = 0.92f
-private const val TOAST_BORDER_ALPHA = 0.18f
-private const val TOAST_ACCENT_ALPHA = 0.85f
-private const val TOAST_TEXT_ALPHA = 0.95f
-private const val TOAST_ACCENT_START = 0xFF34D399
-private const val TOAST_ACCENT_END = 0xFF10B981
+private const val TOAST_BG_ARGB = 0xF00C131F
+private const val TOAST_BORDER_ALPHA = 0.35f
+private const val TOAST_ACCENT_ALPHA = 0.92f
+private const val TOAST_TEXT_ALPHA = 0.96f
+private const val TOAST_ACCENT_START = 0xFF22D3EE
+private const val TOAST_ACCENT_END = 0xFF34D399
 private const val TOAST_ACCENT_RADIUS_DP = 50
 private const val TOAST_ENTER_OFFSET_Y = 24
 private const val TOAST_EXIT_OFFSET_Y = 16
@@ -104,11 +104,11 @@ private fun SaveEditorToast(message: String) {
                 .fillMaxWidth()
                 .sizeIn(maxWidth = 360.dp)
                 .background(
-                    color = Color.Black.copy(alpha = TOAST_BG_ALPHA),
+                    color = Color(TOAST_BG_ARGB),
                     shape = ToastShape,
                 ).border(
                     width = 1.dp,
-                    color = Color.White.copy(alpha = TOAST_BORDER_ALPHA),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = TOAST_BORDER_ALPHA),
                     shape = ToastShape,
                 ).padding(horizontal = 14.dp, vertical = 10.dp),
     ) {

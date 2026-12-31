@@ -32,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
@@ -190,27 +192,42 @@ internal fun SaveAppGlyph(
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
 ) {
+    val logoResId = icon.logoResId
     val drawable = icon.drawable
-    if (drawable != null) {
-        Image(
-            painter = rememberDrawablePainter(drawable),
-            contentDescription = null,
-            modifier = modifier.size(size).clip(SaveGameIconShape),
-        )
-    } else {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier =
-                modifier
-                    .size(size)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, SaveGameIconShape)
-                    .clearAndSetSemantics {},
-        ) {
-            Text(
-                text = icon.monogram,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    when {
+        logoResId != null -> {
+            Image(
+                painter = painterResource(id = logoResId),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = modifier.size(size).clip(SaveGameIconShape),
             )
+        }
+
+        drawable != null -> {
+            Image(
+                painter = rememberDrawablePainter(drawable),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = modifier.size(size).clip(SaveGameIconShape),
+            )
+        }
+
+        else -> {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    modifier
+                        .size(size)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, SaveGameIconShape)
+                        .clearAndSetSemantics {},
+            ) {
+                Text(
+                    text = icon.monogram,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

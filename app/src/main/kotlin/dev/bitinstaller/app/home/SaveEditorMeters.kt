@@ -39,8 +39,9 @@ private const val ATTRIBUTE_BADGE_ALPHA = 0.18f
 private const val ATTRIBUTE_TRACK_ALPHA = 0.1f
 private const val ATTRIBUTE_GREEN_THRESHOLD = 80f
 private const val ATTRIBUTE_AMBER_THRESHOLD = 50f
-private const val ATTRIBUTE_VALUE_AMBER_ARGB = 0xFFCCA300
-private const val ATTRIBUTE_VALUE_GREEN_ARGB = 0xFF4CAF50
+private const val ATTRIBUTE_VALUE_AMBER_ARGB = 0xFFF59E0B
+private const val ATTRIBUTE_VALUE_MID_ARGB = 0xFF38BDF8
+private const val ATTRIBUTE_VALUE_GREEN_ARGB = 0xFF34D399
 private const val METER_BAR_HEIGHT = 8
 private const val METER_SLIDER_THUMB_SIZE = 20
 private val MeterRowShape = RoundedCornerShape(12.dp)
@@ -132,7 +133,7 @@ private fun AttributeMeterBadge(label: String) {
 private fun attributeValueColor(value: Float): Color =
     when {
         value >= ATTRIBUTE_GREEN_THRESHOLD -> Color(ATTRIBUTE_VALUE_GREEN_ARGB)
-        value >= ATTRIBUTE_AMBER_THRESHOLD -> Color.White
+        value >= ATTRIBUTE_AMBER_THRESHOLD -> Color(ATTRIBUTE_VALUE_MID_ARGB)
         else -> Color(ATTRIBUTE_VALUE_AMBER_ARGB)
     }
 

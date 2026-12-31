@@ -12,8 +12,7 @@ suspend fun ShizukuMonetizationRepository.listLifeSaveFiles(
     target: PatchTarget,
     filesDirectory: String,
 ): List<LifeSaveFile> {
-    requireReadyForSaveFiles()
-    val result = runShellBytes(command = listLifeSaveFilesCommand(filesDirectory))
+    val result = runPrivilegedShellBytes(command = listLifeSaveFilesCommand(filesDirectory))
     if (!result.isSuccess) {
         throw IOException("Could not list ${target.displayName} saves: ${result.errorSummary()}")
     }
@@ -30,10 +29,9 @@ suspend fun ShizukuMonetizationRepository.listLifeSaveFiles(
 }
 
 suspend fun ShizukuMonetizationRepository.readLifeSaveFile(file: LifeSaveFile): ByteArray {
-    requireReadyForSaveFiles()
     file.requireSafePreviewSize()
 
-    val result = runShellBytes(command = "head -c $MAX_LIFE_SAVE_READ_BYTES ${shellQuote(file.path)}")
+    val result = runPrivilegedShellBytes(command = "head -c $MAX_LIFE_SAVE_READ_BYTES ${shellQuote(file.path)}")
     result.requireLifeSaveSuccess(file)
     result.output.requireSafePreviewBytes()
 
@@ -44,13 +42,12 @@ suspend fun ShizukuMonetizationRepository.writeLifeSaveFile(
     path: String,
     bytes: ByteArray,
 ): LifeSaveWriteResult {
-    requireReadyForSaveFiles()
     bytes.requireSafePreviewBytes()
 
     val backupPath = "$path.bitinstaller.bak"
     val tmpPath = "$path.bitinstaller.tmp"
     val result =
-        runShellBytes(
+        runPrivilegedShellBytes(
             command = writeLifeSaveFileCommand(path = path, tmpPath = tmpPath, backupPath = backupPath),
             stdin = bytes,
         )
@@ -59,13 +56,6 @@ suspend fun ShizukuMonetizationRepository.writeLifeSaveFile(
     }
 
     return LifeSaveWriteResult(path = path, backupPath = backupPath)
-}
-
-private fun ShizukuMonetizationRepository.requireReadyForSaveFiles() {
-    val current = checkStatus()
-    check(current.status == ShizukuAccessStatus.READY) {
-        "Shizuku is not ready. Current status: ${current.status.name.lowercase()}"
-    }
 }
 
 private fun listLifeSaveFilesCommand(filesDirectory: String): String =
@@ -91,10 +81,13 @@ private fun writeLifeSaveFileCommand(
         append("path=${shellQuote(path)}; ")
         append("tmp=${shellQuote(tmpPath)}; ")
         append("bak=${shellQuote(backupPath)}; ")
-        append("cp -p \"\$path\" \"\$tmp\" && ")
+        append("cp -f \"\$path\" \"\$bak\" && ")
         append("cat > \"\$tmp\" && ")
-        append("cp -p \"\$path\" \"\$bak\" && ")
-        append("mv \"\$tmp\" \"\$path\"; ")
+        append("{ owner=$(stat -c '%u:%g' \"\$path\" 2>/dev/null || true); ")
+        append("[ -n \"\$owner\" ] && chown \"\$owner\" \"\$tmp\" 2>/dev/null || true; ")
+        append("mode=$(stat -c '%a' \"\$path\" 2>/dev/null || true); ")
+        append("[ -n \"\$mode\" ] && chmod \"\$mode\" \"\$tmp\" 2>/dev/null || true; ")
+        append("mv -f \"\$tmp\" \"\$path\"; }; ")
         append("status=\$?; ")
         append("if [ \$status -ne 0 ]; then rm -f \"\$tmp\"; fi; ")
         append("exit \$status")

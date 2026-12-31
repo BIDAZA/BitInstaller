@@ -21,11 +21,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private const val HOME_NAV_CONTAINER_COLOR_ARGB = 0xE6101012
-private const val HOME_NAV_BORDER_COLOR_ARGB = 0x24FFFFFF
-private const val HOME_NAV_UNSELECTED_TEXT_ALPHA = 0.42f
-private val HomeNavContainerColor = Color(HOME_NAV_CONTAINER_COLOR_ARGB)
-private val HomeNavBorderColor = Color(HOME_NAV_BORDER_COLOR_ARGB)
+private const val HOME_NAV_CONTAINER_ALPHA = 0.92f
+private const val HOME_NAV_BORDER_ALPHA = 0.65f
+private const val HOME_NAV_UNSELECTED_TEXT_ALPHA = 0.62f
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -37,9 +35,14 @@ internal fun HomeBottomNavigation(
     Row(
         modifier =
             modifier
-                .background(HomeNavContainerColor, shape = CircleShape)
-                .border(width = 1.dp, color = HomeNavBorderColor, shape = CircleShape)
-                .padding(6.dp),
+                .background(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = HOME_NAV_CONTAINER_ALPHA),
+                    shape = CircleShape,
+                ).border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = HOME_NAV_BORDER_ALPHA),
+                    shape = CircleShape,
+                ).padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -66,7 +69,12 @@ private fun HomeBottomNavigationItem(
         label = "home_nav_bg",
     )
     val contentColor by animateColorAsState(
-        targetValue = if (selected) Color.White else Color.White.copy(alpha = HOME_NAV_UNSELECTED_TEXT_ALPHA),
+        targetValue =
+            if (selected) {
+                MaterialTheme.colorScheme.onPrimary
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = HOME_NAV_UNSELECTED_TEXT_ALPHA)
+            },
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "home_nav_content",
     )

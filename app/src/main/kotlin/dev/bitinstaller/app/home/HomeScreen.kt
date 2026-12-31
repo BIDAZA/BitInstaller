@@ -5,6 +5,8 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,20 +19,26 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.bitinstaller.app.R
+
+private val HeaderLogoShape = RoundedCornerShape(14.dp)
+private const val HEADER_LOGO_BORDER_ALPHA = 0.55f
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -172,6 +180,7 @@ private fun DestinationPane(
         DashboardSection(
             status = state.backendStatus,
             onActionClick = callbacks.onDashboardActionClick,
+            onSecondaryActionClick = callbacks.onDashboardSecondaryActionClick,
         )
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -200,12 +209,27 @@ private fun HomeHeader(state: HomeUiState) {
                 .fillMaxWidth()
                 .padding(vertical = 18.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_bitinstaller_logo),
+            contentDescription = state.title,
+            contentScale = ContentScale.Crop,
+            modifier =
+                Modifier
+                    .size(46.dp)
+                    .clip(HeaderLogoShape)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = HEADER_LOGO_BORDER_ALPHA),
+                        shape = HeaderLogoShape,
+                    ),
+        )
         Column {
             Text(
                 text = state.title,
                 style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Black,
                 textAlign = TextAlign.Start,
             )
@@ -214,7 +238,7 @@ private fun HomeHeader(state: HomeUiState) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 3.sp,
+                letterSpacing = 2.6.sp,
             )
         }
     }

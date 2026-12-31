@@ -22,12 +22,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +50,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -63,20 +63,17 @@ import kotlinx.coroutines.delay
 private val TargetCardShape = RoundedCornerShape(24.dp)
 private val TargetButtonShape = RoundedCornerShape(16.dp)
 private val TargetGlyphShape = RoundedCornerShape(16.dp)
-private const val TARGET_CARD_COLOR_ARGB = 0x0EFFFFFF
-private const val TARGET_CARD_BORDER_COLOR_ARGB = 0x14FFFFFF
-private const val TARGET_GLYPH_COLOR_ARGB = 0x0DFFFFFF
-private const val TARGET_GLYPH_BORDER_COLOR_ARGB = 0x1AFFFFFF
-private const val TARGET_SUBTLE_BUTTON_COLOR_ARGB = 0x08FFFFFF
-private const val TARGET_SUBTLE_BUTTON_BORDER_COLOR_ARGB = 0x14FFFFFF
+private const val TARGET_CARD_SURFACE_ALPHA = 0.86f
+private const val TARGET_CARD_BORDER_ALPHA = 0.55f
+private const val TARGET_GLYPH_BORDER_ALPHA = 0.65f
+private const val TARGET_SUBTLE_BUTTON_ALPHA = 0.55f
 private const val TARGET_PRESSED_SCALE = 0.97f
 private const val TARGET_REST_SCALE = 1f
-private const val TARGET_DISABLED_ALPHA = 0.42f
-private const val TARGET_SECONDARY_TEXT_ALPHA = 0.5f
-private const val TARGET_MONOGRAM_ACCENT_ALPHA = 0.14f
+private const val TARGET_DISABLED_ALPHA = 0.45f
+private const val TARGET_MONOGRAM_ACCENT_ALPHA = 0.16f
 internal const val TARGET_CARD_ENTRANCE_SLIDE_DIVISOR = 4
-
 internal const val TARGET_CARD_ENTRANCE_STAGGER_MS = 35L
+private const val STAGGER_ENTRANCE_COMPLETE_DELAY_MS = 500L
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -93,7 +90,7 @@ internal fun PatchTargetsSection(
     }
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(bottom = 96.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         item(contentType = "header") {
@@ -101,22 +98,21 @@ internal fun PatchTargetsSection(
                 Text(
                     text = "Games",
                     style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.Black,
                 )
                 Text(
                     text = "Pick an installed app to inspect or update its MonetizationVars patch.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = TARGET_SECONDARY_TEXT_ALPHA),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        itemsIndexed(targets, key = {
-            _,
-            target,
-            ->
-            target.packageName
-        }, contentType = { _, _ -> "patch-target" }) { index, target ->
+        itemsIndexed(
+            targets,
+            key = { _, target -> target.packageName },
+            contentType = { _, _ -> "patch-target" },
+        ) { index, target ->
             if (entrancePlayed) {
                 PatchTargetCard(target, onPatchClick, sharedTransitionScope, animatedVisibilityScope)
             } else {
@@ -125,8 +121,6 @@ internal fun PatchTargetsSection(
         }
     }
 }
-
-private const val STAGGER_ENTRANCE_COMPLETE_DELAY_MS = 500L
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -176,8 +170,11 @@ private fun PatchTargetCard(
         activeWeight = FontWeight.Black.weight,
     )
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(TARGET_CARD_COLOR_ARGB)),
-        border = BorderStroke(1.dp, Color(TARGET_CARD_BORDER_COLOR_ARGB)),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = TARGET_CARD_SURFACE_ALPHA),
+            ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = TARGET_CARD_BORDER_ALPHA)),
         shape = TargetCardShape,
         modifier =
             Modifier
@@ -196,7 +193,7 @@ private fun PatchTargetCard(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -228,23 +225,41 @@ private fun TargetActionButton(
     onClick: () -> Unit,
 ) {
     val isSolid = target.patchState.presenceState != PatchPresenceState.PATCHED
+    val containerColor =
+        when {
+            !target.patchState.actionEnabled -> {
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = TARGET_SUBTLE_BUTTON_ALPHA)
+            }
+
+            isSolid -> {
+                MaterialTheme.colorScheme.primary
+            }
+
+            else -> {
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = TARGET_SUBTLE_BUTTON_ALPHA)
+            }
+        }
+    val contentColor =
+        when {
+            !target.patchState.actionEnabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = TARGET_DISABLED_ALPHA)
+            isSolid -> MaterialTheme.colorScheme.onPrimary
+            else -> MaterialTheme.colorScheme.onSurface
+        }
 
     Box(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .height(52.dp)
-                .background(
-                    color =
-                        when {
-                            !target.patchState.actionEnabled -> Color(TARGET_SUBTLE_BUTTON_COLOR_ARGB)
-                            isSolid -> Color.White
-                            else -> Color(TARGET_SUBTLE_BUTTON_COLOR_ARGB)
-                        },
-                    shape = TargetButtonShape,
-                ).border(
+                .background(color = containerColor, shape = TargetButtonShape)
+                .border(
                     width = 1.dp,
-                    color = if (isSolid) Color.Transparent else Color(TARGET_SUBTLE_BUTTON_BORDER_COLOR_ARGB),
+                    color =
+                        if (isSolid && target.patchState.actionEnabled) {
+                            Color.Transparent
+                        } else {
+                            MaterialTheme.colorScheme.outline.copy(alpha = TARGET_CARD_BORDER_ALPHA)
+                        },
                     shape = TargetButtonShape,
                 ).clip(TargetButtonShape)
                 .clickable(
@@ -262,18 +277,13 @@ private fun TargetActionButton(
             if (!target.patchState.actionEnabled && target.patchState.actionLabel == "Opening") {
                 LoadingIndicator(
                     modifier = Modifier.size(18.dp),
-                    color = Color.White.copy(alpha = TARGET_DISABLED_ALPHA),
+                    color = contentColor,
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }
             Text(
                 text = target.patchState.actionLabel,
-                color =
-                    when {
-                        !target.patchState.actionEnabled -> Color.White.copy(alpha = TARGET_DISABLED_ALPHA)
-                        isSolid -> Color.Black
-                        else -> Color.White
-                    },
+                color = contentColor,
                 fontSize = 14.sp,
                 fontWeight = FontWeight(textWeight),
                 maxLines = 1,
@@ -297,7 +307,7 @@ private fun TargetTextBlock(
         Text(
             text = target.name,
             style = MaterialTheme.typography.titleLarge,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight(titleWeight),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -310,7 +320,7 @@ private fun TargetTextBlock(
                 Text(
                     text = "v${target.versionLabel}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = TARGET_SECONDARY_TEXT_ALPHA),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             PatchStateChip(
@@ -330,7 +340,7 @@ private fun TargetTextBlock(
             Text(
                 text = target.patchState.statusLabel,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = TARGET_SECONDARY_TEXT_ALPHA),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -344,21 +354,41 @@ private fun AppGlyph(
     name: String,
     accent: Color,
 ) {
-    if (icon.drawable != null) {
-        val painter =
-            remember(icon.drawable) {
-                BitmapPainter(icon.drawable.toBitmap().asImageBitmap())
-            }
-        Image(
-            painter = painter,
-            contentDescription = name,
-            modifier =
-                Modifier
-                    .size(56.dp)
-                    .clip(TargetGlyphShape),
-        )
-    } else {
-        MonogramGlyph(monogram = icon.monogram, accent = accent)
+    val glyphModifier =
+        Modifier
+            .size(56.dp)
+            .clip(TargetGlyphShape)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outline.copy(alpha = TARGET_GLYPH_BORDER_ALPHA),
+                shape = TargetGlyphShape,
+            )
+    when {
+        icon.logoResId != null -> {
+            Image(
+                painter = painterResource(id = icon.logoResId),
+                contentDescription = name,
+                contentScale = ContentScale.Crop,
+                modifier = glyphModifier,
+            )
+        }
+
+        icon.drawable != null -> {
+            val painter =
+                remember(icon.drawable) {
+                    BitmapPainter(icon.drawable.toBitmap().asImageBitmap())
+                }
+            Image(
+                painter = painter,
+                contentDescription = name,
+                contentScale = ContentScale.Crop,
+                modifier = glyphModifier,
+            )
+        }
+
+        else -> {
+            MonogramGlyph(monogram = icon.monogram, accent = accent)
+        }
     }
 }
 
@@ -373,9 +403,9 @@ private fun MonogramGlyph(
             Modifier
                 .size(56.dp)
                 .background(
-                    color = Color(TARGET_GLYPH_COLOR_ARGB),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     shape = TargetGlyphShape,
-                ).border(1.dp, Color(TARGET_GLYPH_BORDER_COLOR_ARGB), TargetGlyphShape),
+                ).border(1.dp, MaterialTheme.colorScheme.outline, TargetGlyphShape),
     ) {
         Surface(
             color = accent.copy(alpha = TARGET_MONOGRAM_ACCENT_ALPHA),
@@ -425,7 +455,8 @@ private fun targetAccentColor(supportState: PatchSupportState): Color =
 private fun patchPresenceColors(state: PatchPresenceState): Pair<Color, Color> =
     when (state) {
         PatchPresenceState.NOT_PATCHED -> {
-            MaterialTheme.colorScheme.onSurfaceVariant to Color.Transparent
+            MaterialTheme.colorScheme.onSurfaceVariant to
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = TARGET_SUBTLE_BUTTON_ALPHA)
         }
 
         PatchPresenceState.PATCHED -> {
@@ -434,6 +465,6 @@ private fun patchPresenceColors(state: PatchPresenceState): Pair<Color, Color> =
         }
 
         PatchPresenceState.UNKNOWN -> {
-            MaterialTheme.colorScheme.outline to Color.Transparent
+            MaterialTheme.colorScheme.onSurfaceVariant to Color.Transparent
         }
     }

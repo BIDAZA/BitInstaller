@@ -3,7 +3,9 @@ package dev.bitinstaller.app.home
 import android.graphics.drawable.Drawable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import dev.bitinstaller.app.R
 import dev.bitinstaller.app.save.BitLifeSaveSummary
+import dev.bitinstaller.app.shizuku.PrivilegedBackend
 
 @Immutable
 enum class BitInstallerDestination(
@@ -16,11 +18,17 @@ enum class BitInstallerDestination(
 
 @Immutable
 sealed interface BackendStatus {
-    data object ShizukuUnavailable : BackendStatus
+    data class Unavailable(
+        val rootAvailable: Boolean = false,
+    ) : BackendStatus
 
-    data object PermissionRequired : BackendStatus
+    data class PermissionRequired(
+        val backend: PrivilegedBackend = PrivilegedBackend.SHIZUKU,
+    ) : BackendStatus
 
-    data object Ready : BackendStatus
+    data class Ready(
+        val backend: PrivilegedBackend = PrivilegedBackend.SHIZUKU,
+    ) : BackendStatus
 }
 
 @Immutable
@@ -40,19 +48,24 @@ enum class PatchPresenceState {
 internal const val PATCH_PRESENCE_PATCHED_LABEL: String = "Patched"
 internal const val PATCH_PRESENCE_NOT_PATCHED_LABEL: String = "No patch"
 
-/** Icon representation for a target app — real drawable or fallback monogram. */
+/** Icon representation for a target app: bundled real logo, installed drawable, or fallback monogram. */
 @Stable
 class TargetIcon(
     val monogram: String,
     val drawable: Drawable? = null,
+    val logoResId: Int? = null,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is TargetIcon) return false
-        return monogram == other.monogram
+        return monogram == other.monogram && logoResId == other.logoResId
     }
 
-    override fun hashCode(): Int = monogram.hashCode()
+    override fun hashCode(): Int {
+        var result = monogram.hashCode()
+        result = 31 * result + (logoResId ?: 0)
+        return result
+    }
 }
 
 /** Derived presentation state for a target's patch action and status display. */
@@ -70,7 +83,7 @@ data class TargetPatchState(
  * UI state for a single patch target card.
  *
  * This is a plain class (not data class) because [TargetIcon] contains a
- * [Drawable] with no value-equality — including it in generated
+ * [Drawable] with no value-equality; including it in generated
  * equals/hashCode would break Compose recomposition skipping and list diffing.
  */
 @Stable
@@ -172,15 +185,15 @@ data class HomeUiState(
 fun previewHomeUiState(): HomeUiState =
     HomeUiState(
         title = "BitInstaller",
-        summary = "MonetizationVars editor",
-        backendStatus = BackendStatus.PermissionRequired,
+        summary = "Patch & save studio",
+        backendStatus = BackendStatus.Ready(PrivilegedBackend.ROOT),
         selectedDestination = BitInstallerDestination.MonetizationVars,
         patchTargets =
             listOf(
                 PatchTargetUiState(
                     name = "BitLife",
                     packageName = "com.candywriter.bitlife",
-                    icon = TargetIcon(monogram = "BL"),
+                    icon = TargetIcon(monogram = "BL", logoResId = R.drawable.ic_target_bitlife),
                     versionLabel = "3.27.7",
                     patchState =
                         TargetPatchState(
@@ -201,7 +214,7 @@ fun previewHomeUiState(): HomeUiState =
                         SaveTargetUiState(
                             name = "BitLife",
                             packageName = "com.candywriter.bitlife",
-                            icon = TargetIcon(monogram = "BL"),
+                            icon = TargetIcon(monogram = "BL", logoResId = R.drawable.ic_target_bitlife),
                             versionLabel = "3.27.7",
                             isLoading = false,
                             statusLabel = "Tap to scan save slots",
