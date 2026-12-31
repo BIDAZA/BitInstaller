@@ -13,6 +13,7 @@ import dev.bitinstaller.app.shizuku.readLifeSaveFile
 import dev.bitinstaller.app.shizuku.revertLifeSaveFile
 import dev.bitinstaller.app.shizuku.writeLifeSaveFile
 import dev.bitinstaller.app.targets.findTarget
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -71,27 +72,37 @@ internal fun CoroutineScope.launchLoadAdvancedFields(
 ) {
     if (save.advancedFieldsParsed) return
     launch {
-        runCatching {
-            withContext(Dispatchers.IO) {
-                val patchTarget = findTarget(targetPackageName) ?: error("Unknown target: $targetPackageName")
-                val file = LifeSaveFile(path = save.path, sizeBytes = save.sizeBytes.toLong())
-                val bytes = repository.readLifeSaveFile(file)
-                BitLifeSaveParser.parse(
-                    path = save.path,
-                    bytes = bytes,
-                    lightweight = false,
-                    collectAdvancedFields = true,
-                )
+        appState.saveFieldLoadErrors = appState.saveFieldLoadErrors - save.path
+        val loadResult =
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    checkNotNull(findTarget(targetPackageName)) { "Unknown target: $targetPackageName" }
+                    val file = LifeSaveFile(path = save.path, sizeBytes = save.sizeBytes.toLong())
+                    val bytes = repository.readLifeSaveFile(file)
+                    BitLifeSaveParser
+                        .parse(
+                            path = save.path,
+                            bytes = bytes,
+                            lightweight = false,
+                            collectAdvancedFields = true,
+                        ).also { parsed -> check(parsed.errorMessage == null) }
+                }
             }
-        }.onSuccess { parsed ->
-            val currentSaves = appState.saveScanResults[targetPackageName].orEmpty()
-            val updatedSaves = currentSaves.replaceSave(parsed)
-            Snapshot.withMutableSnapshot {
-                appState.saveScanResults =
-                    appState.saveScanResults + (targetPackageName to updatedSaves)
+        val currentSaves = appState.saveScanResults[targetPackageName].orEmpty()
+        if (currentSaves.firstOrNull { it.path == save.path } != save) return@launch
+        loadResult
+            .onSuccess { parsed ->
+                val updatedSaves = currentSaves.replaceSave(parsed)
+                Snapshot.withMutableSnapshot {
+                    appState.saveScanResults =
+                        appState.saveScanResults + (targetPackageName to updatedSaves)
+                }
+                saveCache.write(targetPackageName, updatedSaves)
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
+                val message = "Could not load advanced fields. Reopen this slot to try again."
+                appState.saveFieldLoadErrors = appState.saveFieldLoadErrors + (save.path to message)
             }
-            saveCache.write(targetPackageName, updatedSaves)
-        }
     }
 }
 

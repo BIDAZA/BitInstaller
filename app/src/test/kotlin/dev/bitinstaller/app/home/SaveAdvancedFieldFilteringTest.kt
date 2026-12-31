@@ -7,112 +7,49 @@ import org.junit.Test
 
 class SaveAdvancedFieldFilteringTest {
     @Test
-    fun testFilteredAndSorted() {
-        val fields =
-            listOf(
-                SaveEditableField(
-                    id = "1",
-                    objectId = 1,
-                    memberName = "vampireMode",
-                    label = "Vampire Mode",
-                    path = "player.vampireMode",
-                    group = "test",
-                    value = "false",
-                    valueKind = SaveEditableValueKind.BOOLEAN,
-                ),
-                SaveEditableField(
-                    id = "2",
-                    objectId = 2,
-                    memberName = "zombieMode",
-                    label = "Zombie Mode",
-                    path = "player.zombieMode",
-                    group = "test",
-                    value = "false",
-                    valueKind = SaveEditableValueKind.BOOLEAN,
-                ),
-            )
+    fun ranksExactThenSubstringMatches() {
+        val fields = listOf(field(1, "Mode"), field(2, "Model"), field(3, "Camera Mode"))
 
-        val result =
-            fields.filteredAndSorted(
-                query = "vampire",
-                recentFieldIds = emptyList(),
-                config = FilterConfig(filter = AdvancedFieldFilter.ALL, sort = AdvancedFieldSort.NAME),
-            )
-
-        assertEquals(1, result.size)
-        assertEquals("1", result[0].id)
+        assertEquals(listOf("1", "2", "3"), fields.searchSaveFields("  MODE  ").map { it.id })
     }
 
     @Test
-    fun testEmptyQueryReturnsAllWithCategorySort() {
-        val fields =
-            listOf(
-                SaveEditableField(
-                    id = "1",
-                    objectId = 1,
-                    memberName = "vampireMode",
-                    label = "Vampire Mode",
-                    path = "player.vampireMode",
-                    group = "test",
-                    value = "false",
-                    valueKind = SaveEditableValueKind.BOOLEAN,
-                ),
-                SaveEditableField(
-                    id = "2",
-                    objectId = 2,
-                    memberName = "zombieMode",
-                    label = "Zombie Mode",
-                    path = "player.zombieMode",
-                    group = "test",
-                    value = "false",
-                    valueKind = SaveEditableValueKind.BOOLEAN,
-                ),
-            )
+    fun typoMatchesAWordInALongFieldPath() {
+        val fields = listOf(field(1, "Vampire Mode"), field(2, "Zombie Mode"))
 
-        val result =
-            fields.filteredAndSorted(
-                query = "",
-                recentFieldIds = emptyList(),
-                config = FilterConfig(filter = AdvancedFieldFilter.ALL, sort = AdvancedFieldSort.CATEGORY),
-            )
-
-        assertEquals(2, result.size)
+        assertEquals(listOf("1"), fields.searchSaveFields("vmpire").map { it.id })
     }
 
     @Test
-    fun testFuzzyMatchingWithoutExactSubstring() {
-        val fields =
-            listOf(
-                SaveEditableField(
-                    id = "1",
-                    objectId = 1,
-                    memberName = "vampireMode",
-                    label = "Vampire Mode",
-                    path = "player.vampireMode",
-                    group = "test",
-                    value = "false",
-                    valueKind = SaveEditableValueKind.BOOLEAN,
-                ),
-                SaveEditableField(
-                    id = "2",
-                    objectId = 2,
-                    memberName = "zombieMode",
-                    label = "Zombie Mode",
-                    path = "player.zombieMode",
-                    group = "test",
-                    value = "false",
-                    valueKind = SaveEditableValueKind.BOOLEAN,
-                ),
-            )
+    fun requiresEverySearchToken() {
+        val fields = listOf(field(1, "Camera Mode"), field(2, "Travel Mode"), field(3, "Camera Zoom"))
 
-        val result =
-            fields.filteredAndSorted(
-                query = "vmpire",
-                recentFieldIds = emptyList(),
-                config = FilterConfig(filter = AdvancedFieldFilter.ALL, sort = AdvancedFieldSort.NAME),
-            )
-
-        assertEquals(1, result.size)
-        assertEquals("1", result[0].id)
+        assertEquals(listOf("1"), fields.searchSaveFields("camera mode").map { it.id })
+        assertEquals(emptyList<SaveEditableField>(), fields.searchSaveFields("camera qqqqqz"))
     }
+
+    @Test
+    fun searchesFieldsMissingFromCachedMetadata() {
+        val advanced = field(1, "Bank")
+        val summaryField = field(2, "Bank Bonus")
+        val fields = listOf(advanced, summaryField)
+
+        assertEquals(fields, fields.searchSaveFields("bank", mapOf(advanced.id to advanced.computeMetadata())))
+        assertEquals(2, fields.searchSaveFields("").size)
+    }
+
+    private fun field(
+        id: Int,
+        label: String,
+    ): SaveEditableField =
+        SaveEditableField(
+            id = id.toString(),
+            objectId = id,
+            memberName = label.replace(" ", ""),
+            label = label,
+            path = "Life / Settings / $label",
+            group = "Settings",
+            value = "false",
+            valueKind = SaveEditableValueKind.BOOLEAN,
+        )
 }

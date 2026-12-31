@@ -163,7 +163,7 @@ internal object BitLifeSaveParser {
             life?.logicalCharacterList(this@characterSummaries, "_FriendArray", "Friend", lightweight)?.let(::addAll)
             life?.logicalPetList(this@characterSummaries, "_PetArray", "Pet", lightweight)?.let(::addAll)
             life?.logicalAncestorList(this@characterSummaries, "_AncestorArray", "Ancestor", lightweight)?.let(::addAll)
-        }.distinctBy { character -> character.role to character.name }
+        }
 
     private fun String.slotName(): String =
         substringBeforeLast('/').substringAfterLast('/', missingDelimiterValue = "Save slot")

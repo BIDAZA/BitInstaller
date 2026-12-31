@@ -42,6 +42,7 @@ private fun ObjectNode.summaryList(
 ): List<SaveCharacterSummary>? =
     logicalMember(logicalName)
         ?.derefObjectRefsOrNull()
+        ?.distinct()
         ?.mapIndexedNotNull { index, refId ->
             val node = document.objectNodeOrNull(refId) ?: return@mapIndexedNotNull null
             val firstName = node.logicalObject("Name")?.logicalString("FirstName")

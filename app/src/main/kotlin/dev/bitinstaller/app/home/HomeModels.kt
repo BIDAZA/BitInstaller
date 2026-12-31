@@ -141,7 +141,7 @@ data class SaveTargetUiState(
     val editErrors: Map<String, String> = emptyMap(),
     val editMessages: Map<String, String> = emptyMap(),
     val editMessageTokens: Map<String, Int> = emptyMap(),
-    val recentEditFieldIds: Map<String, List<String>> = emptyMap(),
+    val fieldLoadErrors: Map<String, String> = emptyMap(),
     val scanProgress: SaveScanProgressUi? = null,
 )
 

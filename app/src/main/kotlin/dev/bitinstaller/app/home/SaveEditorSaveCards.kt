@@ -1,18 +1,15 @@
 package dev.bitinstaller.app.home
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,7 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,9 +51,6 @@ private val SaveMetricShape = RoundedCornerShape(12.dp)
 private val SaveActionShape = RoundedCornerShape(12.dp)
 private const val SAVE_CARD_CONTAINER_ARGB = 0x0EFFFFFF
 private const val SAVE_CARD_BADGE_ALPHA = 0.08f
-private const val SAVE_CARD_SECONDARY_ALPHA = 0.4f
-private const val SAVE_CARD_METRIC_ALPHA = 0.06f
-private const val SAVE_CARD_PRESSED_SCALE = 0.985f
 private const val SAVE_CARD_ENTRANCE_SLIDE_DIVISOR = 10
 private const val SAVE_CARD_ENTRANCE_STAGGER_MS = 12L
 private const val COLLAPSED_ATTRIBUTE_COUNT = 3
@@ -83,10 +79,16 @@ internal fun SaveFileList(
         modifier = modifier,
     ) {
         item(contentType = "save-count") {
+            val countLabel =
+                when (saves.size) {
+                    0 -> "No save slots found"
+                    1 -> "1 save slot"
+                    else -> "${saves.size} save slots"
+                }
             Text(
-                text = "Found ${saves.size} game save records",
+                text = countLabel,
                 style = MaterialTheme.typography.labelLarge,
-                color = Color.White.copy(alpha = SAVE_CARD_SECONDARY_ALPHA),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 6.dp),
             )
@@ -148,17 +150,7 @@ private fun SaveSlotSummaryCard(
     transitionState: SaveSlotSharedTransitionState,
     modifier: Modifier = Modifier,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && !state.isWorking) SAVE_CARD_PRESSED_SCALE else 1f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "save_slot_card_press_scale",
-    )
-
     Card(
-        onClick = onOpen,
-        interactionSource = interactionSource,
         shape = SaveCardShape,
         colors = CardDefaults.cardColors(containerColor = Color(SAVE_CARD_CONTAINER_ARGB)),
         modifier =
@@ -167,10 +159,7 @@ private fun SaveSlotSummaryCard(
                 .saveSlotSharedBounds(
                     save = state.save,
                     transitionState = transitionState,
-                ).graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                },
+                ),
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -188,9 +177,9 @@ private fun SaveSlotSummaryCard(
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                 shape = SaveActionShape,
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-                modifier = Modifier.fillMaxWidth().height(44.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
-                Text(text = if (state.isWorking) "Working" else "Open Editor", fontWeight = FontWeight.Black)
+                Text(text = if (state.isWorking) "Saving…" else "Open editor")
             }
         }
     }
@@ -223,9 +212,16 @@ private fun SaveSlotSummaryHeader(save: BitLifeSaveSummary) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = remember(save) { "Age ${save.age} · ${save.gender} · ${formatBytes(save.sizeBytes)}" },
+                text =
+                    remember(save) {
+                        listOfNotNull(
+                            save.age?.let { "Age $it" },
+                            save.gender,
+                            formatBytes(save.sizeBytes),
+                        ).joinToString(" · ")
+                    },
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = SAVE_CARD_SECONDARY_ALPHA),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -282,32 +278,13 @@ private fun SaveSlotMetric(
     value: String,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        color = Color.White.copy(alpha = SAVE_CARD_METRIC_ALPHA),
-        shape = SaveMetricShape,
-        modifier = modifier,
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-        ) {
-            Text(
-                text = label.uppercase(Locale.US),
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = SAVE_CARD_SECONDARY_ALPHA),
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(text = value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -321,7 +298,7 @@ internal fun SaveSlotStatus(
     Surface(
         color = color.copy(alpha = if (isError) 0.12f else 0.06f),
         shape = SaveMetricShape,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         Text(
             text = text,

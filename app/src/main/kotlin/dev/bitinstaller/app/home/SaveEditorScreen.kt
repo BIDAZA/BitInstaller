@@ -45,7 +45,6 @@ import dev.bitinstaller.app.save.BitLifeSaveSummary
 import dev.bitinstaller.app.save.SaveEditableField
 
 private val SaveEditorButtonShape = SaveEditorControlShape
-private const val SAVE_TARGET_HINT_ALPHA = 0.4f
 private const val SAVE_TARGET_SECONDARY_ALPHA = 0.45f
 private const val SAVE_TARGET_DISABLED_ALPHA = 0.08f
 private const val SAVE_TARGET_DISABLED_TEXT_ALPHA = 0.5f
@@ -91,16 +90,10 @@ internal fun SaveTargetDetail(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.fillMaxSize().padding(horizontal = SaveEditorHorizontalPadding, vertical = 12.dp),
     ) {
-        Text(
-            text = "Pick a life ID to edit",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = SAVE_TARGET_HINT_ALPHA),
-            fontWeight = FontWeight.Bold,
-        )
         when {
             target.isLoading -> {
                 SaveLoadingStateView(
-                    message = "Analyzing save files...",
+                    message = "Loading save slots…",
                     progress = target.scanProgress,
                     modifier = Modifier.weight(1f),
                 )
@@ -124,7 +117,7 @@ internal fun SaveTargetDetail(
             onClick = onBackClick,
             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
         ) {
-            Text(text = "Close")
+            Text(text = "Back to games")
         }
     }
 }

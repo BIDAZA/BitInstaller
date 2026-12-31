@@ -205,7 +205,6 @@ private fun SaveEditorSlotRoute(
             SaveSlotEditorDetailActions(
                 onBackClick = onBackClick,
                 onSaveChanges = { edits -> actions.onFieldEdits(selectedTarget, selectedSave, edits) },
-                onSaveRevert = { callbacks.onSaveRevert(selectedSave) },
                 onLoadAdvancedFields = { actions.onLoadAdvancedFields(selectedTarget.packageName, selectedSave) },
             ),
         modifier = Modifier.fillMaxSize(),
@@ -215,8 +214,6 @@ private fun SaveEditorSlotRoute(
 private fun NavHostController.navigateSaveEditorRoute(route: String) {
     navigate(route) {
         launchSingleTop = true
-        restoreState = true
-        popUpTo(SAVE_EDITOR_ROUTE_TARGETS) { saveState = true }
     }
 }
 

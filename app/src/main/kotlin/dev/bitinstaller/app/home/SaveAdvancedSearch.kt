@@ -1,9 +1,10 @@
 package dev.bitinstaller.app.home
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -11,18 +12,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-
-private const val ADVANCED_SEARCH_ICON_ALPHA = 0.55f
-private const val ADVANCED_SEARCH_HINT_ALPHA = 0.45f
-private const val ADVANCED_SEARCH_CONTAINER_ALPHA = 0.06f
-private const val ADVANCED_SEARCH_MIN_HEIGHT = 48
-private val SearchFieldShape = RoundedCornerShape(14.dp)
+import dev.bitinstaller.app.save.BitLifeSaveSummary
+import dev.bitinstaller.app.save.SaveEditableField
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun SaveAdvancedSearch(
@@ -33,38 +35,17 @@ internal fun SaveAdvancedSearch(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        placeholder = {
-            Text(
-                text = "Search names, stats, money, flags...",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = ADVANCED_SEARCH_HINT_ALPHA),
-            )
-        },
+        label = { Text("Search fields") },
         leadingIcon = {
             Icon(
                 imageVector = Icons.Default.Search,
-                contentDescription = "Search",
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = ADVANCED_SEARCH_ICON_ALPHA),
+                contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )
         },
         trailingIcon = value.clearSearchIcon { onValueChange("") },
         singleLine = true,
-        shape = SearchFieldShape,
-        colors =
-            OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedContainerColor = Color.White.copy(alpha = ADVANCED_SEARCH_CONTAINER_ALPHA),
-                unfocusedContainerColor = Color.White.copy(alpha = ADVANCED_SEARCH_CONTAINER_ALPHA),
-                focusedBorderColor = Color.Transparent,
-                unfocusedBorderColor = Color.Transparent,
-                cursorColor = MaterialTheme.colorScheme.primary,
-            ),
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .heightIn(min = ADVANCED_SEARCH_MIN_HEIGHT.dp),
+        modifier = modifier.fillMaxWidth(),
     )
 }
 
@@ -75,7 +56,6 @@ private fun String.clearSearchIcon(onClear: () -> Unit): (@Composable () -> Unit
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = "Clear search",
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = ADVANCED_SEARCH_ICON_ALPHA),
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -83,3 +63,71 @@ private fun String.clearSearchIcon(onClear: () -> Unit): (@Composable () -> Unit
     } else {
         null
     }
+
+private const val ADVANCED_DEBOUNCE_MS = 120L
+
+@Composable
+internal fun rememberSearchMetadata(save: BitLifeSaveSummary): Map<String, FieldMetadata>? =
+    key(save.path, save.advancedFieldsParsed, save.advancedFields) {
+        produceState<Map<String, FieldMetadata>?>(initialValue = null) {
+            if (save.advancedFieldsParsed) {
+                value =
+                    withContext(Dispatchers.Default) {
+                        save.advancedFields.associate { it.id to it.computeMetadata() }
+                    }
+            }
+        }.value
+    }
+
+@Composable
+internal fun rememberSearchResults(
+    query: String,
+    save: BitLifeSaveSummary,
+    metadata: Map<String, FieldMetadata>,
+): List<SaveEditableField>? =
+    key(query, save, metadata) {
+        produceState<List<SaveEditableField>?>(initialValue = null) {
+            if (query.isNotBlank()) {
+                delay(ADVANCED_DEBOUNCE_MS)
+                value =
+                    withContext(Dispatchers.Default) {
+                        save.editableFields().searchSaveFields(query, metadata)
+                    }
+            }
+        }.value
+    }
+
+internal fun LazyListScope.searchResultItems(
+    results: List<SaveEditableField>,
+    metadataMap: Map<String, FieldMetadata>,
+    draftValues: SnapshotStateMap<String, String>,
+    onDraftChange: (SaveEditableField, String) -> Unit,
+) {
+    val resultLabel =
+        when (results.size) {
+            0 -> "No matching fields"
+            1 -> "1 result"
+            else -> "${results.size} results"
+        }
+    item(contentType = "search-count") {
+        Text(
+            text = resultLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+    items(
+        items = results,
+        key = { field: SaveEditableField -> field.id },
+        contentType = { field: SaveEditableField -> field.valueKind },
+    ) { field: SaveEditableField ->
+        SaveAdvancedFieldCard(
+            field = field,
+            draftValue = draftValues.valueFor(field),
+            metadata = metadataMap[field.id] ?: field.computeMetadata(),
+            onDraftChange = onDraftChange,
+        )
+    }
+}

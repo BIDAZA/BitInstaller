@@ -2,9 +2,9 @@ package dev.bitinstaller.app.home
 
 import com.github.terrakok.fuzzykot.ratio
 import dev.bitinstaller.app.save.SaveEditableField
-import dev.bitinstaller.app.save.SaveEditableValueKind
 
 private const val FUZZY_MATCH_CUTOFF = 60
+private const val MIN_FUZZY_TOKEN_LENGTH = 3
 private const val SCORE_EXACT_LABEL = 1000
 private const val SCORE_EXACT_MEMBER = 950
 private const val SCORE_PREFIX_LABEL = 900
@@ -13,251 +13,70 @@ private const val SCORE_SUBSTRING_TEXT = 800
 
 private val whitespaceRegex = Regex("\\s+")
 
-internal enum class AdvancedFieldFilter(
-    val label: String,
-    val description: String,
-) {
-    ALL("All", "Search every editable advanced field."),
-    RECENT("Recent", "Only fields edited in this session."),
-    EXPLAINED("Explained", "Only fields with known BitLife patterns."),
-    ATTRIBUTES("Attributes", "Att_* stats, usually 0-100."),
-    MONEY("Money", "Balances, prices, salaries, and cash values."),
-    COUNTERS("Counters", "Num* lifetime and event counters."),
-    FLAGS("Flags", "Boolean true/false state fields."),
-    RISKY("Risky", "Internal, enum, identity, or cooldown fields."),
-}
-
-internal enum class AdvancedFieldSort(
-    val label: String,
-) {
-    RECENT_FIRST("Recent first"),
-    NAME("Name A-Z"),
-    PATH("Path A-Z"),
-    CATEGORY("Category"),
-}
-
-internal data class FilterConfig(
-    val filter: AdvancedFieldFilter,
-    val sort: AdvancedFieldSort,
-    val categoryFilter: SaveFieldUiCategory? = null,
+private data class RankedField(
+    val field: SaveEditableField,
+    val score: Int,
+    val category: SaveFieldUiCategory,
 )
 
-internal fun List<SaveEditableField>.filteredAndSorted(
+internal fun List<SaveEditableField>.searchSaveFields(
     query: String,
-    recentFieldIds: List<String>,
-    config: FilterConfig,
-    metadataMap: Map<String, FieldMetadata> = emptyMap(),
-    searchIndex: FieldSearchIndex? = null,
+    metadata: Map<String, FieldMetadata> = emptyMap(),
 ): List<SaveEditableField> {
-    val needle = query.trim()
-    val recentRank = recentFieldIds.withIndex().associate { (index, fieldId) -> fieldId to index }
-    val candidateFieldIds = searchIndex?.candidateIds(needle)
-    val fieldsById = if (candidateFieldIds != null) associateBy { it.id } else emptyMap()
-    val source =
-        if (candidateFieldIds != null) {
-            candidateFieldIds.mapNotNullTo(mutableListOf()) { fieldsById[it] }
-        } else {
-            this
-        }
     val tokens =
-        if (needle.isBlank()) {
-            emptyList()
-        } else {
-            needle.split(whitespaceRegex).filter { token -> token.isNotBlank() }
-        }
-    return source
-        .mapNotNull { field ->
-            val meta = metadataMap[field.id] ?: field.computeMetadata()
-            if (field.shouldInclude(tokens, config, recentFieldIds, meta)) {
-                field to field.searchScore(tokens, meta)
-            } else {
-                null
-            }
-        }.sortedWith(
-            compareByDescending<Pair<SaveEditableField, Int>> { it.second }
-                .then(
-                    config.sort.comparator(recentRank, metadataMap).let { c ->
-                        Comparator { a, b -> c.compare(a.first, b.first) }
-                    },
-                ),
-        ).map { it.first }
-}
-
-private fun SaveEditableField.shouldInclude(
-    tokens: List<String>,
-    config: FilterConfig,
-    recentFieldIds: List<String>,
-    meta: FieldMetadata,
-): Boolean {
-    val matchesQuery = matchesQuery(tokens, meta)
-    val matchesFilter = matchesFilter(config.filter, recentFieldIds, meta)
-    val matchesCategory = config.categoryFilter == null || meta.uiCategory == config.categoryFilter
-    return matchesQuery && matchesFilter && matchesCategory
-}
-
-internal fun SaveEditableField.searchText(meta: FieldMetadata): String = meta.searchText
-
-private fun SaveEditableField.matchesQuery(
-    tokens: List<String>,
-    meta: FieldMetadata,
-): Boolean {
-    if (tokens.isEmpty()) return true
-    val text = meta.searchText
-    return tokens.all { token ->
-        text.contains(token, ignoreCase = true) || text.ratio(token) >= FUZZY_MATCH_CUTOFF
-    }
+        query
+            .lowercase()
+            .trim()
+            .split(whitespaceRegex)
+            .filter(String::isNotEmpty)
+    val tokenScores = tokens.associateWith { mutableMapOf<String, Int>() }
+    return mapNotNull { field ->
+        val meta = metadata[field.id] ?: field.computeMetadata()
+        val score = field.searchScore(meta.searchText, tokenScores) ?: return@mapNotNull null
+        RankedField(field, score, meta.uiCategory)
+    }.sortedWith(compareByDescending(RankedField::score).thenBy(RankedField::category).thenBy { it.field.path })
+        .map(RankedField::field)
 }
 
 private fun SaveEditableField.searchScore(
-    tokens: List<String>,
-    meta: FieldMetadata,
-): Int {
-    if (tokens.isEmpty()) return 0
-    val text = meta.searchText
-    return tokens.sumOf { token ->
-        when {
-            label.equals(token, ignoreCase = true) -> SCORE_EXACT_LABEL
-            memberName.equals(token, ignoreCase = true) -> SCORE_EXACT_MEMBER
-            label.startsWith(token, ignoreCase = true) -> SCORE_PREFIX_LABEL
-            memberName.startsWith(token, ignoreCase = true) -> SCORE_PREFIX_MEMBER
-            text.contains(token, ignoreCase = true) -> SCORE_SUBSTRING_TEXT
-            else -> text.ratio(token)
-        }
-    } / tokens.size
-}
+    text: String,
+    tokenScores: Map<String, MutableMap<String, Int>>,
+): Int? {
+    var total = 0
+    val words by lazy { text.lowercase().split(whitespaceRegex) }
+    for ((token, fuzzyScores) in tokenScores) {
+        val score =
+            when {
+                label.equals(token, ignoreCase = true) -> {
+                    SCORE_EXACT_LABEL
+                }
 
-private fun SaveEditableField.matchesFilter(
-    filter: AdvancedFieldFilter,
-    recentFieldIds: List<String>,
-    meta: FieldMetadata,
-): Boolean =
-    when (filter) {
-        AdvancedFieldFilter.ALL -> {
-            true
-        }
+                memberName.equals(token, ignoreCase = true) -> {
+                    SCORE_EXACT_MEMBER
+                }
 
-        AdvancedFieldFilter.RECENT -> {
-            id in recentFieldIds
-        }
+                label.startsWith(token, ignoreCase = true) -> {
+                    SCORE_PREFIX_LABEL
+                }
 
-        AdvancedFieldFilter.EXPLAINED -> {
-            meta.explanation != null
-        }
+                memberName.startsWith(token, ignoreCase = true) -> {
+                    SCORE_PREFIX_MEMBER
+                }
 
-        AdvancedFieldFilter.ATTRIBUTES -> {
-            meta.explanation?.category == "Attribute"
-        }
+                text.contains(token, ignoreCase = true) -> {
+                    SCORE_SUBSTRING_TEXT
+                }
 
-        AdvancedFieldFilter.MONEY -> {
-            meta.explanation?.category == "Money"
-        }
+                token.length >= MIN_FUZZY_TOKEN_LENGTH -> {
+                    words.maxOf { word -> fuzzyScores.getOrPut(word) { word.ratio(token) } }
+                }
 
-        AdvancedFieldFilter.COUNTERS -> {
-            meta.explanation?.category == "Counter"
-        }
-
-        AdvancedFieldFilter.FLAGS -> {
-            valueKind == SaveEditableValueKind.BOOLEAN ||
-                meta.explanation?.category in listOf("State flag", "Boolean")
-        }
-
-        AdvancedFieldFilter.RISKY -> {
-            meta.explanation?.category in
-                listOf(
-                    "Cooldown / timing",
-                    "Enum id",
-                    "Identity / metadata",
-                    "Rendering internal",
-                )
-        }
-    }
-
-private fun AdvancedFieldSort.comparator(
-    recentRank: Map<String, Int>,
-    metadataMap: Map<String, FieldMetadata>,
-): Comparator<SaveEditableField> =
-    when (this) {
-        AdvancedFieldSort.RECENT_FIRST -> {
-            compareBy<SaveEditableField> { field -> recentRank[field.id] ?: Int.MAX_VALUE }
-                .thenBy { field -> field.path }
-        }
-
-        AdvancedFieldSort.NAME -> {
-            compareBy<SaveEditableField> { field -> field.label }.thenBy { field -> field.path }
-        }
-
-        AdvancedFieldSort.PATH -> {
-            compareBy { field -> field.path }
-        }
-
-        AdvancedFieldSort.CATEGORY -> {
-            compareBy<SaveEditableField> { field ->
-                metadataMap[field.id]?.uiCategory?.ordinal ?: field.uiCategory().ordinal
-            }.thenBy { field -> field.path }
-        }
-    }
-
-private const val TOKEN_FUZZ_MIN_LENGTH = 3
-
-internal data class AdvancedSearchContext(
-    val metadataMap: Map<String, FieldMetadata>,
-    val searchIndex: FieldSearchIndex,
-)
-
-internal class FieldSearchIndex(
-    private val wordToIds: Map<String, Set<String>>,
-    private val allWords: List<String>,
-) {
-    fun candidateIds(query: String): Set<String>? {
-        val matchedSets =
-            query
-                .trim()
-                .split(whitespaceRegex)
-                .filter { it.isNotBlank() }
-                .map { it.lowercase() }
-                .mapNotNull { resolveToken(it) }
-        if (matchedSets.isEmpty()) return null
-        val sorted = matchedSets.sortedBy { it.size }
-        val result = sorted.first().toMutableSet()
-        for (i in 1 until sorted.size) {
-            result.retainAll(sorted[i])
-            if (result.isEmpty()) break
-        }
-        return result
-    }
-
-    private fun resolveToken(token: String): Set<String>? =
-        wordToIds[token]
-            ?: if (token.length < TOKEN_FUZZ_MIN_LENGTH) {
-                null
-            } else {
-                allWords
-                    .filter { it.ratio(token) >= FUZZY_MATCH_CUTOFF }
-                    .takeIf { it.isNotEmpty() }
-                    ?.flatMapTo(mutableSetOf()) { wordToIds[it].orEmpty() }
-            }
-
-    companion object {
-        fun build(
-            fields: List<SaveEditableField>,
-            metadataMap: Map<String, FieldMetadata>,
-        ): FieldSearchIndex {
-            val wordToIds = mutableMapOf<String, MutableSet<String>>()
-            for (field in fields) {
-                val meta = metadataMap[field.id] ?: field.computeMetadata()
-                val words =
-                    meta.searchText
-                        .split(whitespaceRegex)
-                        .filter { it.isNotBlank() }
-                        .map { it.lowercase() }
-                for (word in words) {
-                    wordToIds.getOrPut(word) { mutableSetOf() }.add(field.id)
+                else -> {
+                    0
                 }
             }
-            return FieldSearchIndex(
-                wordToIds = wordToIds.mapValues { it.value.toSet() },
-                allWords = wordToIds.keys.toList(),
-            )
-        }
+        if (score < FUZZY_MATCH_CUTOFF) return null
+        total += score
     }
+    return total
 }

@@ -14,7 +14,7 @@ internal fun SaveEditableField.parseRawValue(rawValue: String): Any? =
         else -> rawValue.parseNumericValue(valueKind, label)
     }
 
-internal fun String.normalizedSaveNumberInput(): String =
+private fun String.normalizedSaveNumberInput(): String =
     trim().filterNot { ch -> ch == ',' || ch == '_' || ch.isWhitespace() }
 
 private fun String.parseNumericValue(
@@ -41,11 +41,13 @@ private fun String.parseNumericValue(
         }
 
         SaveEditableValueKind.FLOAT -> {
-            normalizedSaveNumberInput().toFloatOrNull() ?: error("$label must be a number")
+            normalizedSaveNumberInput().toFloatOrNull()?.takeIf { it.isFinite() }
+                ?: error("$label must be a finite number")
         }
 
         SaveEditableValueKind.DOUBLE -> {
-            normalizedSaveNumberInput().toDoubleOrNull() ?: error("$label must be a number")
+            normalizedSaveNumberInput().toDoubleOrNull()?.takeIf { it.isFinite() }
+                ?: error("$label must be a finite number")
         }
 
         else -> {
@@ -56,8 +58,8 @@ private fun String.parseNumericValue(
 internal fun Any?.toEditableDisplayValue(): String =
     when (this) {
         null -> ""
-        is Float -> toCleanNumberString()
-        is Double -> toCleanNumberString()
+        is Float -> toString().removeSuffix(".0")
+        is Double -> toString().removeSuffix(".0")
         else -> toString()
     }
 
@@ -92,10 +94,6 @@ private fun String.parseBooleanValue(label: String): Boolean =
 
         else -> error("$label must be true or false")
     }
-
-private fun Float.toCleanNumberString(): String = if (this % 1f == 0f) toInt().toString() else toString()
-
-private fun Double.toCleanNumberString(): String = if (this % 1.0 == 0.0) toLong().toString() else toString()
 
 private fun String.splitCamelCase(): String =
     replace('_', ' ')

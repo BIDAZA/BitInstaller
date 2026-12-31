@@ -26,21 +26,18 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.bitinstaller.app.save.BitLifeSaveSummary
 import dev.bitinstaller.app.save.SaveCharacterSummary
 import dev.bitinstaller.app.save.SaveEditableField
 import dev.bitinstaller.app.save.SaveEditableValueKind
-
-private const val SEARCH_COUNT_ALPHA = 0.3f
+import java.util.Locale
 
 private data class AccordionSection(
     val id: String,
     val title: String,
     val fieldCount: Int? = null,
-    val icon: String = "",
     val isPrimary: Boolean = false,
 )
 
@@ -78,13 +75,10 @@ internal fun SaveAccordionEditor(
     val accordion = rememberAccordionState(save.path)
     val chipState = rememberChipState(save.path)
 
-    val searchContextState = rememberSearchContext(save)
-    val searchContext = searchContextState.value
-    val searchResults = rememberSearchResults(query, save, state.recentFieldIds, searchContext ?: EMPTY_SEARCH_CONTEXT)
+    val metadata = rememberSearchMetadata(save)
+    val searchResults = rememberSearchResults(query, save, metadata.orEmpty())
     val pathSectionContent =
-        searchContext?.let { ctx ->
-            rememberPathSectionContent(save, draftValues, onDraftChange, ctx)
-        }
+        rememberPathSectionContent(save, draftValues, onDraftChange, metadata.orEmpty())
 
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -92,8 +86,8 @@ internal fun SaveAccordionEditor(
         modifier = modifier.fillMaxSize(),
     ) {
         if (save.errorMessage == null) {
-            stickyHeader(contentType = "search-bar") {
-                Box(modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.6f))) {
+            stickyHeader(key = "search", contentType = "search-bar") {
+                Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
                     SaveAdvancedSearch(
                         value = query,
                         onValueChange = { query = it },
@@ -103,39 +97,44 @@ internal fun SaveAccordionEditor(
             }
         }
 
-        if (searchContext == null && save.errorMessage == null) {
+        if (save.errorMessage != null) return@LazyColumn
+        if (metadata == null && !state.advancedLoadFailed) {
             item(contentType = "search-loading") {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.fillMaxSize().padding(vertical = 40.dp),
                 ) {
                     Text(
-                        text = "Loading fields…",
+                        text = "Loading advanced fields…",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = BULK_ACTION_LABEL_ALPHA),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-        } else if (query.isBlank() || save.errorMessage != null) {
+        }
+        if (query.isBlank()) {
             browseSections(
                 state = state,
                 actions = actions,
                 content =
                     BrowseContent(
                         accordion = accordion,
-                        pathSectionContent = pathSectionContent ?: emptyMap(),
+                        pathSectionContent = pathSectionContent,
                         advancedContent =
                             FieldListContent(
                                 fields = save.advancedFields,
-                                metadataMap = searchContext?.metadataMap ?: emptyMap(),
+                                metadataMap = metadata.orEmpty(),
                                 draftValues = draftValues,
                                 onDraftChange = onDraftChange,
                             ),
                         chipState = chipState,
+                        showAdvanced = metadata != null,
                     ),
             )
+        } else if (searchResults != null) {
+            searchResultItems(searchResults, metadata.orEmpty(), draftValues, onDraftChange)
         } else {
-            searchResultItems(searchResults.value, searchContext?.metadataMap ?: emptyMap(), draftValues, onDraftChange)
+            item(contentType = "search-pending") { NotionEmptyMessage(text = "Searching…") }
         }
     }
 }
@@ -170,14 +169,14 @@ private fun rememberPathSectionContent(
     save: BitLifeSaveSummary,
     draftValues: SnapshotStateMap<String, String>,
     onDraftChange: (SaveEditableField, String) -> Unit,
-    searchContext: AdvancedSearchContext,
+    metadata: Map<String, FieldMetadata>,
 ): Map<String, FieldListContent> =
-    remember(save.advancedFields, searchContext) {
+    remember(save.advancedFields, draftValues, onDraftChange, metadata) {
         ACCORDION_PATH_SECTIONS.associate { def ->
             def.id to
                 FieldListContent(
                     fields = save.advancedFields.filterByPathPrefixes(def.prefixes),
-                    metadataMap = searchContext.metadataMap,
+                    metadataMap = metadata,
                     draftValues = draftValues,
                     onDraftChange = onDraftChange,
                 )
@@ -189,6 +188,7 @@ private data class BrowseContent(
     val pathSectionContent: Map<String, FieldListContent>,
     val advancedContent: FieldListContent,
     val chipState: ChipState,
+    val showAdvanced: Boolean,
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -197,17 +197,14 @@ private fun LazyListScope.browseSections(
     actions: SaveSlotTabBodyActions,
     content: BrowseContent,
 ) {
-    saveSlotStatusItem(state = state)
-    if (state.save.errorMessage != null) return
-
     accordionSection(
-        section = AccordionSection(SECTION_STATS, "Stats", icon = "\uD83D\uDCCA", isPrimary = true),
+        section = AccordionSection(SECTION_STATS, "Stats", isPrimary = true),
         accordion = content.accordion,
     ) {
         item(contentType = "stats-panel") { SaveStatsTabContent(state = state, actions = actions) }
     }
     accordionSection(
-        section = AccordionSection(SECTION_FAMILY, "Family", icon = "\uD83D\uDC65", isPrimary = true),
+        section = AccordionSection(SECTION_FAMILY, "Family", isPrimary = true),
         accordion = content.accordion,
     ) {
         familyItems(state = state, actions = actions, chipState = content.chipState)
@@ -221,19 +218,19 @@ private fun LazyListScope.browseSections(
     for (def in visibleSections) {
         pathFilterSection(def, content.accordion, content.pathSectionContent[def.id]!!, content.chipState)
     }
+    if (!content.showAdvanced) return
     accordionSection(
         section =
             AccordionSection(
                 SECTION_ADVANCED,
                 "Advanced",
                 content.advancedContent.fields.size,
-                icon = "\u2699\uFE0F",
             ),
         accordion = content.accordion,
     ) {
         items(
             items = content.advancedContent.fields,
-            key = { field: SaveEditableField -> field.id },
+            key = { field: SaveEditableField -> "advanced:${field.id}" },
             contentType = { field: SaveEditableField -> field.valueKind },
         ) { field: SaveEditableField ->
             SaveAdvancedFieldCard(
@@ -310,9 +307,9 @@ private fun LazyListScope.pathFilterSection(
     chipState: ChipState,
 ) {
     val expanded = def.id in accordion.expandedSections
-    stickyHeader(contentType = "section-${def.id}") {
+    stickyHeader(key = "section:${def.id}", contentType = "section-${def.id}") {
         AccordionSectionHeader(
-            content = SectionHeaderContent(title = def.title, fieldCount = content.fields.size, icon = def.icon),
+            content = SectionHeaderContent(title = def.title, fieldCount = content.fields.size),
             expanded = expanded,
             onClick = { accordion.onToggle(def.id) },
         )
@@ -347,38 +344,10 @@ private fun LazyListScope.pathFilterSection(
             }
         }
         notionGroupedFieldItems(
+            sectionId = def.id,
             fields = filteredFields,
             draftValues = content.draftValues,
             onDraftChange = content.onDraftChange,
-        )
-    }
-}
-
-private fun LazyListScope.searchResultItems(
-    results: List<SaveEditableField>,
-    metadataMap: Map<String, FieldMetadata>,
-    draftValues: SnapshotStateMap<String, String>,
-    onDraftChange: (SaveEditableField, String) -> Unit,
-) {
-    item(contentType = "search-count") {
-        Text(
-            text = "${results.size} result${if (results.size != 1) "s" else ""}",
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = SEARCH_COUNT_ALPHA),
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-    }
-    items(
-        items = results,
-        key = { field: SaveEditableField -> field.id },
-        contentType = { field: SaveEditableField -> field.valueKind },
-    ) { field: SaveEditableField ->
-        SaveAdvancedFieldCard(
-            field = field,
-            draftValue = draftValues.valueFor(field),
-            metadata = metadataMap[field.id] ?: field.computeMetadata(),
-            onDraftChange = onDraftChange,
         )
     }
 }
@@ -390,13 +359,12 @@ private fun LazyListScope.accordionSection(
     content: LazyListScope.() -> Unit,
 ) {
     val expanded = section.id in accordion.expandedSections
-    stickyHeader(contentType = "section-${section.id}") {
+    stickyHeader(key = "section:${section.id}", contentType = "section-${section.id}") {
         AccordionSectionHeader(
             content =
                 SectionHeaderContent(
                     title = section.title,
                     fieldCount = section.fieldCount,
-                    icon = section.icon,
                     isPrimary = section.isPrimary,
                 ),
             expanded = expanded,
@@ -420,7 +388,11 @@ private fun NotionBulkActions(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
     ) {
-        for ((label, onClick) in listOf("All True" to onAllTrue, "All False" to onAllFalse, "Reset" to onReset)) {
+        for ((label, onClick) in listOf(
+            "Set flags on" to onAllTrue,
+            "Set flags off" to onAllFalse,
+            "Reset fields" to onReset,
+        )) {
             TextButton(
                 onClick = onClick,
                 shape = BulkActionShape,
@@ -432,9 +404,8 @@ private fun NotionBulkActions(
             ) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                    color = Color.White.copy(alpha = BULK_ACTION_LABEL_ALPHA),
-                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -443,6 +414,10 @@ private fun NotionBulkActions(
 
 private val BulkActionShape = RoundedCornerShape(8.dp)
 private const val BULK_ACTION_ALPHA = 0.06f
-private const val BULK_ACTION_LABEL_ALPHA = 0.50f
 
-private val EMPTY_SEARCH_CONTEXT = AdvancedSearchContext(emptyMap(), FieldSearchIndex(emptyMap(), emptyList()))
+private fun SaveCharacterSummary.relationshipMeta(): String =
+    listOfNotNull(
+        age?.let { "Age $it" },
+        relationship?.let { String.format(Locale.US, "%.0f%%", it) },
+        isAlive?.let { alive -> if (alive) "Alive" else "Deceased" },
+    ).joinToString(" · ").ifBlank { role }

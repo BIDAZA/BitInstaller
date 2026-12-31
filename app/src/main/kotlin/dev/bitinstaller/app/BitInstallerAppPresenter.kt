@@ -158,7 +158,7 @@ internal class BitInstallerAppPresenter(
             editErrors = appState.saveEditErrors,
             editMessages = appState.saveEditMessages,
             editMessageTokens = appState.saveEditMessageTokens,
-            recentEditFieldIds = appState.saveRecentEditFieldIds,
+            fieldLoadErrors = appState.saveFieldLoadErrors,
             scanProgress =
                 appState.saveScanProgress?.let { progress ->
                     SaveScanProgressUi(

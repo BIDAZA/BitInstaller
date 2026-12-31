@@ -33,7 +33,7 @@ private fun ObjectNode.shouldSkipAdvanced(): Boolean =
 
 internal fun NrbfDocument.collectAdvancedFields(life: ObjectNode?): List<SaveEditableField> {
     val root = life ?: return emptyList()
-    val visited = mutableSetOf<Int>()
+    val shallowestDepths = mutableMapOf<Int, Int>()
     val fields = mutableListOf<SaveEditableField>()
 
     fun visit(
@@ -41,8 +41,10 @@ internal fun NrbfDocument.collectAdvancedFields(life: ObjectNode?): List<SaveEdi
         path: List<String>,
         depth: Int,
     ) {
-        if (depth > MAX_ADVANCED_TRAVERSAL_DEPTH || !visited.add(node.objectId)) return
-        if (node.shouldSkipAdvanced()) return
+        if (depth > MAX_ADVANCED_TRAVERSAL_DEPTH || node.shouldSkipAdvanced()) return
+        val previousDepth = shallowestDepths[node.objectId]
+        if (previousDepth != null && depth >= previousDepth) return
+        shallowestDepths[node.objectId] = depth
         node.members().forEach { member ->
             collectAdvancedMember(member = member, path = path, depth = depth, visit = ::visit, fields = fields)
         }

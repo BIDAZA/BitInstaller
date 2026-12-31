@@ -10,9 +10,7 @@ internal data class SectionChipDef(
 internal data class AccordionSectionDef(
     val id: String,
     val title: String,
-    val icon: String,
     val prefixes: List<String>,
-    val isPrimary: Boolean = false,
     val chips: List<SectionChipDef> = emptyList(),
 )
 
@@ -21,7 +19,6 @@ internal val ACCORDION_PATH_SECTIONS: List<AccordionSectionDef> =
         AccordionSectionDef(
             id = "assets",
             title = "Assets",
-            icon = "\uD83C\uDFE0",
             prefixes =
                 listOf(
                     "Life / Car Array /",
@@ -46,7 +43,6 @@ internal val ACCORDION_PATH_SECTIONS: List<AccordionSectionDef> =
         AccordionSectionDef(
             id = "finance",
             title = "Finance",
-            icon = "\uD83D\uDCB0",
             prefixes =
                 listOf(
                     "Life / Finances /",
@@ -63,7 +59,6 @@ internal val ACCORDION_PATH_SECTIONS: List<AccordionSectionDef> =
         AccordionSectionDef(
             id = "career",
             title = "Career",
-            icon = "\uD83D\uDCBC",
             prefixes =
                 listOf(
                     "Life / Occupation /",
@@ -80,7 +75,6 @@ internal val ACCORDION_PATH_SECTIONS: List<AccordionSectionDef> =
         AccordionSectionDef(
             id = "health",
             title = "Health",
-            icon = "\uD83C\uDFE5",
             prefixes =
                 listOf(
                     "Life / Disease Array /",
@@ -99,7 +93,6 @@ internal val ACCORDION_PATH_SECTIONS: List<AccordionSectionDef> =
         AccordionSectionDef(
             id = "social",
             title = "Social & Fame",
-            icon = "\uD83D\uDCF1",
             prefixes =
                 listOf(
                     "Life / Rich Social Media /",
@@ -116,19 +109,16 @@ internal val ACCORDION_PATH_SECTIONS: List<AccordionSectionDef> =
         AccordionSectionDef(
             id = "investments",
             title = "Investments",
-            icon = "\uD83D\uDCC8",
             prefixes = listOf("Life / Investment Market /"),
         ),
         AccordionSectionDef(
             id = "vampire",
             title = "Vampire",
-            icon = "\uD83E\uDDDB",
             prefixes = listOf("Life / Hero / Vampire /"),
         ),
         AccordionSectionDef(
             id = "racing",
             title = "Racing",
-            icon = "\uD83C\uDFC1",
             prefixes =
                 listOf(
                     "Life / Racing /",
@@ -143,38 +133,17 @@ internal val ACCORDION_PATH_SECTIONS: List<AccordionSectionDef> =
         AccordionSectionDef(
             id = "challenges",
             title = "Challenges",
-            icon = "\uD83C\uDFC6",
             prefixes = listOf("Life / Challenge Tracker /"),
         ),
         AccordionSectionDef(
             id = "zoo",
             title = "Zoo",
-            icon = "\uD83E\uDD81",
             prefixes = listOf("Life / Zoo /"),
         ),
         AccordionSectionDef(
             id = "luxury",
             title = "Luxury",
-            icon = "\uD83D\uDC8E",
             prefixes = listOf("Life / Luxury /"),
-        ),
-    )
-
-internal val PRIMARY_SECTIONS: List<AccordionSectionDef> =
-    listOf(
-        AccordionSectionDef(
-            id = SECTION_STATS,
-            title = "Stats",
-            icon = "\uD83D\uDCCA",
-            prefixes = emptyList(),
-            isPrimary = true,
-        ),
-        AccordionSectionDef(
-            id = SECTION_FAMILY,
-            title = "Family",
-            icon = "\uD83D\uDC65",
-            prefixes = emptyList(),
-            isPrimary = true,
         ),
     )
 

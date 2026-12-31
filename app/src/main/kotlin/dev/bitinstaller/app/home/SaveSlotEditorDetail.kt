@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,18 +20,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.mapSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bitinstaller.app.save.BitLifeSaveSummary
-import dev.bitinstaller.app.save.SaveEditableField
 import dev.bitinstaller.app.save.SaveFieldEdit
+
+private val DraftValuesSaver =
+    mapSaver<SnapshotStateMap<String, String>>(
+        save = { it.toMap() },
+        restore = { saved ->
+            mutableStateMapOf<String, String>().apply {
+                saved.forEach { (id, value) -> if (value is String) put(id, value) }
+            }
+        },
+    )
+
+internal data class SaveSlotEditorDetailActions(
+    val onBackClick: () -> Unit,
+    val onSaveChanges: (List<SaveFieldEdit>) -> Unit,
+    val onLoadAdvancedFields: () -> Unit,
+)
 
 @Composable
 internal fun SaveSlotEditorDetail(
@@ -43,286 +57,187 @@ internal fun SaveSlotEditorDetail(
     modifier: Modifier = Modifier,
     transitionState: SaveSlotSharedTransitionState = SaveSlotSharedTransitionState(),
 ) {
-    val initial =
-        SaveSlotEditorState(
-            showDiscardPrompt = false,
-            navigateBack = false,
-            editsToSave = null,
-        )
-    var state by remember(save.path) { mutableStateOf(initial) }
-    val draftValues = remember(save.path) { mutableStateMapOf<String, String>() }
+    var showDiscardPrompt by rememberSaveable(save.path) { mutableStateOf(false) }
+    val draftValues = rememberSaveable(save.path, saver = DraftValuesSaver) { mutableStateMapOf() }
+    val submittedValues = rememberSaveable(save.path, saver = DraftValuesSaver) { mutableStateMapOf() }
+    val editToken = target.editMessageTokens[save.path]
+    var acknowledgedToken by rememberSaveable(save.path) { mutableStateOf(editToken) }
     val fieldsById = remember(save) { save.editableFields().associateBy { it.id } }
-    val dirtyCount by remember { derivedStateOf { draftValues.draftDirtyCount(fieldsById) } }
-    LaunchedEffect(target.editMessageTokens[save.path]) {
-        draftValues.clear()
-        state = state.copy(editsToSave = null)
+    val edits by remember(draftValues, fieldsById) {
+        derivedStateOf { draftValues.collectSaveEdits(fieldsById) }
     }
-    LaunchedEffect(save.path, save.advancedFieldsParsed) {
-        if (!save.advancedFieldsParsed && save.errorMessage == null) {
-            actions.onLoadAdvancedFields()
+    val saving = target.editingSavePath == save.path
+    val onBack = {
+        if (!saving) {
+            if (edits.isNotEmpty() || draftValues.keys.any { it !in fieldsById }) {
+                showDiscardPrompt = true
+            } else {
+                actions.onBackClick()
+            }
         }
     }
-    SaveSlotEditorSideEffects(
-        state = state,
-        actions = actions,
-        onState = { state = it },
-        draftValues = draftValues,
-        fieldsById = fieldsById,
-    )
-    SaveSlotEditorContent(
-        content =
-            SaveSlotEditorContent(
-                target = target,
-                save = save,
-                state = state,
-                actions = actions,
-                onReduce = { state = saveSlotEditorReduce(state, it) },
-                draftValues = draftValues,
-                fieldsById = fieldsById,
-                dirtyCount = dirtyCount,
-                transitionState = transitionState,
-                modifier = modifier,
+
+    LaunchedEffect(editToken) {
+        if (editToken != null && editToken != acknowledgedToken) {
+            draftValues.removeSavedDrafts(submittedValues)
+            submittedValues.clear()
+            acknowledgedToken = editToken
+        }
+    }
+    LaunchedEffect(save.path, save.advancedFieldsParsed) {
+        if (!save.advancedFieldsParsed && save.errorMessage == null) actions.onLoadAdvancedFields()
+    }
+
+    BackHandler(enabled = !showDiscardPrompt, onBack = onBack)
+    if (showDiscardPrompt) {
+        DiscardPrompt(
+            onDismiss = { showDiscardPrompt = false },
+            onDiscard = {
+                draftValues.clear()
+                showDiscardPrompt = false
+                actions.onBackClick()
+            },
+        )
+    }
+
+    SaveSlotEditorBody(
+        state = SaveSlotTabBodyState(save, draftValues, advancedLoadFailed = target.fieldLoadErrors[save.path] != null),
+        target = target,
+        controls =
+            SaveSlotControls(
+                dirtyCount = edits.size,
+                onBack = onBack,
+                onSave = {
+                    if (edits.isNotEmpty()) {
+                        submittedValues.clear()
+                        submittedValues.putAll(edits.associate { it.field.id to it.rawValue })
+                        actions.onSaveChanges(edits)
+                    }
+                },
             ),
+        transitionState = transitionState,
+        modifier = modifier,
     )
 }
 
-private data class SaveSlotEditorContent(
-    val target: SaveTargetUiState,
-    val state: SaveSlotEditorState,
-    val save: BitLifeSaveSummary,
-    val actions: SaveSlotEditorDetailActions,
-    val onReduce: (SaveSlotEditorEvent) -> Unit,
-    val draftValues: SnapshotStateMap<String, String>,
-    val fieldsById: Map<String, SaveEditableField>,
+private data class SaveSlotControls(
     val dirtyCount: Int,
-    val transitionState: SaveSlotSharedTransitionState,
-    val modifier: Modifier,
+    val onBack: () -> Unit,
+    val onSave: () -> Unit,
 )
 
 @Composable
-private fun SaveSlotEditorContent(content: SaveSlotEditorContent) {
-    val state = content.state
-    val save = content.save
-    val target = content.target
-    val draftValues = content.draftValues
+private fun SaveSlotEditorBody(
+    state: SaveSlotTabBodyState,
+    target: SaveTargetUiState,
+    controls: SaveSlotControls,
+    transitionState: SaveSlotSharedTransitionState,
+    modifier: Modifier = Modifier,
+) {
+    val save = state.save
+    val draftValues = state.draftValues
+    val saving = target.editingSavePath == save.path
     Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = content.modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxSize().padding(horizontal = SaveEditorHorizontalPadding, vertical = 8.dp),
     ) {
-        SaveSlotEditorHeader(
-            save = save,
-            dirtyCount = content.dirtyCount,
-            transitionState = content.transitionState,
-        )
+        SaveSlotEditorHeader(save, transitionState)
         SaveAccordionEditor(
-            state =
-                SaveSlotTabBodyState(
-                    target = target,
-                    save = save,
-                    draftValues = draftValues,
-                    recentFieldIds = target.recentEditFieldIds[save.path] ?: emptyList(),
-                ),
+            state = state,
             actions =
                 SaveSlotTabBodyActions(
-                    onDraftChange = { field, value -> draftValues[field.id] = value },
+                    onDraftChange = { field, value ->
+                        if (!saving && value == field.value) {
+                            draftValues.remove(field.id)
+                        } else {
+                            draftValues[field.id] = value
+                        }
+                    },
                 ),
             modifier = Modifier.weight(1f),
         )
-        SaveSlotEditorFooter(content)
-    }
-}
-
-@Composable
-private fun SaveSlotEditorFooter(content: SaveSlotEditorContent) {
-    val save = content.save
-    val target = content.target
-    val draftValues = content.draftValues
-    val fieldsById = content.fieldsById
-    if (save.errorMessage == null) {
+        val error = target.editErrors[save.path] ?: save.errorMessage ?: target.fieldLoadErrors[save.path]
+        if (!saving && error != null) SaveSlotStatus(text = error, isError = true)
         SaveDetailActions(
-            enabled = target.editingSavePath != save.path,
-            dirtyCount = content.dirtyCount,
-            onSaveRequested = {
-                val edits = draftValues.collectSaveEdits(fieldsById)
-                content.onReduce(SaveSlotEditorEvent.SaveRequested(edits = edits))
-            },
-            onDiscardRequested = { content.onReduce(SaveSlotEditorEvent.DiscardRequested) },
-            onBackRequested = {
-                if (draftValues.isDraftDirty(fieldsById)) {
-                    content.onReduce(SaveSlotEditorEvent.DiscardRequested)
-                } else {
-                    content.onReduce(SaveSlotEditorEvent.BackRequested)
-                }
-            },
+            saving = saving,
+            dirtyCount = controls.dirtyCount,
+            onSave = controls.onSave,
+            onBack = controls.onBack,
         )
-    } else {
-        TextButton(
-            onClick = content.actions.onBackClick,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-        ) {
-            Text(text = "Back to save slots")
-        }
     }
 }
 
 @Composable
 private fun DiscardPrompt(
-    state: SaveSlotEditorState,
-    draftValues: SnapshotStateMap<String, String>,
-    onEvent: (SaveSlotEditorEvent) -> Unit,
+    onDismiss: () -> Unit,
+    onDiscard: () -> Unit,
 ) {
-    if (!state.showDiscardPrompt) return
     AlertDialog(
-        onDismissRequest = { onEvent(SaveSlotEditorEvent.DismissDiscardPrompt) },
-        title = { Text(text = "Discard changes?") },
-        text = { Text(text = "This save has unsaved edits. Discard them and return to the save slots?") },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    draftValues.clear()
-                    onEvent(SaveSlotEditorEvent.ConfirmDiscard)
-                },
-            ) {
-                Text(text = "Discard")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { onEvent(SaveSlotEditorEvent.DismissDiscardPrompt) }) {
-                Text(text = "Keep editing")
-            }
-        },
+        onDismissRequest = onDismiss,
+        title = { Text("Discard changes?") },
+        text = { Text("Your edits to this save will be lost.") },
+        confirmButton = { TextButton(onClick = onDiscard) { Text("Discard") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Keep editing") } },
     )
 }
-
-internal data class SaveSlotEditorDetailActions(
-    val onBackClick: () -> Unit,
-    val onSaveChanges: (List<SaveFieldEdit>) -> Unit,
-    val onSaveRevert: () -> Unit,
-    val onLoadAdvancedFields: () -> Unit,
-)
 
 @Composable
 private fun SaveSlotEditorHeader(
     save: BitLifeSaveSummary,
-    dirtyCount: Int,
     transitionState: SaveSlotSharedTransitionState,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        SaveEditorPanel(
-            containerAlpha = 0.055f,
-            shape = SaveEditorControlShape,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .saveSlotSharedBounds(
-                        save = save,
-                        transitionState = transitionState,
-                    ),
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(vertical = 10.dp, horizontal = 12.dp),
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    SaveSlotBubble(slotName = save.slotName)
-                    Column {
-                        Text(
-                            text = save.heroName,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Black,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        SaveFileMetaLine(save = save)
-                        if (dirtyCount > 0) {
-                            Text(
-                                text = if (dirtyCount == 1) "1 UNSAVED CHANGE" else "$dirtyCount UNSAVED CHANGES",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Black,
-                            )
-                        }
-                    }
-                }
-            }
-        }
+    Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .saveSlotSharedBounds(save = save, transitionState = transitionState)
+                .padding(vertical = 4.dp),
+    ) {
+        Text(
+            text = save.heroName,
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() },
+        )
+        SaveFileMetaLine(save = save)
     }
 }
 
 @Composable
 private fun SaveDetailActions(
-    enabled: Boolean,
+    saving: Boolean,
     dirtyCount: Int,
-    onSaveRequested: () -> Unit,
-    onDiscardRequested: () -> Unit,
-    onBackRequested: () -> Unit,
+    onSave: () -> Unit,
+    onBack: () -> Unit,
 ) {
-    val isDirty = dirtyCount > 0
-    if (isDirty) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+    if (saving || dirtyCount > 0) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            TextButton(enabled = !saving, onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Discard")
+            }
             Button(
-                enabled = enabled,
-                onClick = onSaveRequested,
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                shape = SaveEditorControlShape,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                enabled = !saving,
+                onClick = onSave,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             ) {
                 Text(
-                    text = if (dirtyCount == 1) "Save 1 Change" else "Save $dirtyCount Changes",
-                    fontWeight = FontWeight.Black,
-                    textAlign = TextAlign.Center,
+                    when {
+                        saving -> "Saving…"
+                        dirtyCount == 1 -> "Save 1 change"
+                        else -> "Save $dirtyCount changes"
+                    },
                 )
-            }
-            FilledTonalButton(
-                enabled = enabled,
-                onClick = onDiscardRequested,
-                shape = SaveEditorControlShape,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-            ) {
-                Text(text = "Discard Changes", textAlign = TextAlign.Center)
             }
         }
     } else {
-        TextButton(
-            onClick = onBackRequested,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-        ) {
-            Text(text = "Back to save slots", textAlign = TextAlign.Center)
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("Back to save slots")
         }
     }
-}
-
-@Composable
-private fun SaveSlotEditorSideEffects(
-    state: SaveSlotEditorState,
-    actions: SaveSlotEditorDetailActions,
-    onState: (SaveSlotEditorState) -> Unit,
-    draftValues: SnapshotStateMap<String, String>,
-    fieldsById: Map<String, SaveEditableField>,
-) {
-    LaunchedEffect(state.editsToSave) {
-        state.editsToSave?.let { edits ->
-            actions.onSaveChanges(edits)
-        }
-    }
-    LaunchedEffect(state.navigateBack) {
-        if (state.navigateBack) {
-            draftValues.clear()
-            onState(saveSlotEditorReduce(state, SaveSlotEditorEvent.NavigateBackHandled))
-            actions.onBackClick()
-        }
-    }
-    BackHandler(enabled = draftValues.isDraftDirty(fieldsById) && !state.showDiscardPrompt) {
-        onState(saveSlotEditorReduce(state, SaveSlotEditorEvent.DiscardRequested))
-    }
-    BackHandler(enabled = !draftValues.isDraftDirty(fieldsById) && !state.showDiscardPrompt) { actions.onBackClick() }
-    DiscardPrompt(
-        state = state,
-        draftValues = draftValues,
-        onEvent = { onState(saveSlotEditorReduce(state, it)) },
-    )
 }
